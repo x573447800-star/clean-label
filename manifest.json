@@ -1,7 +1,7 @@
 {
-  "name": "识食 · 轻控糖配料与热量小助手",
+  "name": "识食 · 轻糖控配料、热量与体重小助手",
   "short_name": "识食",
-  "description": "买零食拍一拍看清隐形糖与成分红黑榜，吃正餐拍一拍算清大卡与蛋白碳水。",
+  "description": "买零食拍一拍看清隐形糖与成分红黑榜，吃正餐算清大卡，随时记录轻盈体重曲线。",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -11,12 +11,12 @@
   "lang": "zh-CN",
   "icons": [
     {
-      "src": "./apple-touch-icon.png?v=16",
+      "src": "./apple-touch-icon.png?v=18",
       "sizes": "180x180",
       "type": "image/png"
     },
     {
-      "src": "./logo.png?v=16",
+      "src": "./logo.png?v=18",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"

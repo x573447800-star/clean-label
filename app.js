@@ -1,6 +1,6 @@
-// 识食 · 方案 05 抹茶拿铁撞色风双模式 PWA 控制器
-import { PROFILES, evaluateSnack } from './shared/gb2760-engine.mjs?v=17';
-import { OIL_LEVELS, PORTION_RATIOS, parseMealFromText, evaluateMeal } from './shared/meal-engine.mjs?v=17';
+// 识食 · 方案 05 抹茶拿铁撞色风三模式 PWA 控制器（扫配料 / 拍正餐 / 体重记录）
+import { PROFILES, evaluateSnack } from './shared/gb2760-engine.mjs?v=18';
+import { OIL_LEVELS, PORTION_RATIOS, parseMealFromText, evaluateMeal } from './shared/meal-engine.mjs?v=18';
 import {
   PROVIDER_PRESETS,
   VISION_EXTRACTION_PROMPT,
@@ -8,22 +8,43 @@ import {
   parseNutritionFromText,
   callVisionModel,
   testVisionConnection
-} from './shared/vision-client.mjs?v=17';
+} from './shared/vision-client.mjs?v=18';
 
 const STORAGE_KEY_SETTINGS = 'clean_label_api_settings_v1';
 const STORAGE_KEY_HISTORY = 'clean_label_scan_history_v1';
 const STORAGE_KEY_DAILY = 'clean_label_daily_meals_v1';
+const STORAGE_KEY_WEIGHT = 'shishi_weight_data_v1';
 
 const RING_CIRC_88 = 226.2; // 2 * PI * 36
 
-// 面向年轻女性的清爽口吻人群映射（底层 100% 复用严谨的 5 档国标算法）
-const PROFILE_UI_ORDER = ['diet', 'general', 'child', 'pregnant', 'low_sodium'];
+// 5 颗圆形星环偏好映射（顺时针从 12 点起：轻糖控 / 日常吃 / 给娃挑 / 润肤选 / 低钠去肿）
+const PROFILE_UI_ORDER = ['diet', 'general', 'child', 'skin', 'low_sodium'];
 const PROFILE_UI_COPY = {
-  diet: { label: '轻控糖', focus: '严查隐形糖、高热量与反式脂肪，减脂期放心吃' },
-  general: { label: '日常吃', focus: '避开科技狠活、人造奶油与冗余添加剂' },
-  child: { label: '给娃挑', focus: '严查人工色素、防腐剂、代糖与隐形高钠' },
-  pregnant: { label: '孕期选', focus: '严查咖啡因、酒精、高钠与争议防腐剂' },
-  low_sodium: { label: '低钠去肿', focus: '严查高钠盐分与重口增鲜剂，告别水肿负担' }
+  diet: {
+    label: '轻糖控',
+    circleLines: ['轻糖控'],
+    focus: '严查隐形糖、高热量与反式脂肪，减脂期放心吃'
+  },
+  general: {
+    label: '日常吃',
+    circleLines: ['日常吃'],
+    focus: '避开科技狠活、人造奶油与冗余添加剂'
+  },
+  child: {
+    label: '给娃挑',
+    circleLines: ['给娃挑'],
+    focus: '严查人工色素、防腐剂、代糖与隐形高钠'
+  },
+  skin: {
+    label: '润肤选',
+    circleLines: ['润肤选'],
+    focus: '抗糖抗痘，严查游离糖、精炼油与高钠促炎成分'
+  },
+  low_sodium: {
+    label: '低钠去肿',
+    circleLines: ['低钠', '去肿'],
+    focus: '严查高钠盐分与重口增鲜剂，告别水肿负担'
+  }
 };
 
 function getTodayDateKey() {
@@ -74,9 +95,27 @@ function loadDailyData() {
   }
 }
 
+function loadWeightData() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_WEIGHT);
+    const parsed = raw ? JSON.parse(raw) : null;
+    if (parsed && typeof parsed === 'object') {
+      return {
+        unit: parsed.unit === 'kg' ? 'kg' : 'jin',
+        targetKg: Number(parsed.targetKg) > 0 ? Number(parsed.targetKg) : null,
+        heightCm: Number(parsed.heightCm) > 0 ? Number(parsed.heightCm) : null,
+        logs: Array.isArray(parsed.logs) ? parsed.logs : []
+      };
+    }
+  } catch {
+    // 忽略本地存储异常
+  }
+  return { unit: 'jin', targetKg: null, heightCm: null, logs: [] };
+}
+
 const state = {
   activeTab: 'snack',
-  profileId: 'diet', // 默认更贴合年轻女性的「轻控糖」
+  profileId: 'diet', // 默认「轻糖控」
   providers: Object.values(PROVIDER_PRESETS),
   hasLocalBackend: false,
   hasServerKey: false,
@@ -90,15 +129,19 @@ const state = {
   currentMealSource: null,
   currentMealReport: null,
   currentMealImageDataUrl: '',
-  daily: loadDailyData()
+  daily: loadDailyData(),
+  weight: loadWeightData(),
+  weightTag: '晨起空腹'
 };
 
 const els = {
   topbar: document.getElementById('topbar'),
   tabSnack: document.getElementById('tabSnack'),
   tabMeal: document.getElementById('tabMeal'),
+  tabWeight: document.getElementById('tabWeight'),
   panelSnack: document.getElementById('panelSnack'),
   panelMeal: document.getElementById('panelMeal'),
+  panelWeight: document.getElementById('panelWeight'),
   profileGroup: document.getElementById('profileGroup'),
   activeProfileBadge: document.getElementById('activeProfileBadge'),
   profileFocusText: document.getElementById('profileFocusText'),
@@ -181,8 +224,39 @@ const els = {
   generateMealPosterBtn: document.getElementById('generateMealPosterBtn'),
   lanHint: document.getElementById('lanHint'),
   forceUpdateBtn: document.getElementById('forceUpdateBtn'),
-  openSettingsBtn: document.getElementById('openSettingsBtn'),
-  apiStatusText: document.getElementById('apiStatusText'),
+  // 体重记录模块元素
+  unitJinBtn: document.getElementById('unitJinBtn'),
+  unitKgBtn: document.getElementById('unitKgBtn'),
+  weightCurrentVal: document.getElementById('weightCurrentVal'),
+  weightCurrentUnit: document.getElementById('weightCurrentUnit'),
+  weightGoalDiffText: document.getElementById('weightGoalDiffText'),
+  editWeightGoalBtn: document.getElementById('editWeightGoalBtn'),
+  bmiStrip: document.getElementById('bmiStrip'),
+  bmiText: document.getElementById('bmiText'),
+  bmiStatusText: document.getElementById('bmiStatusText'),
+  bmiPin: document.getElementById('bmiPin'),
+  weightGoalForm: document.getElementById('weightGoalForm'),
+  weightTargetLabel: document.getElementById('weightTargetLabel'),
+  weightTargetInput: document.getElementById('weightTargetInput'),
+  weightHeightInput: document.getElementById('weightHeightInput'),
+  weightLogForm: document.getElementById('weightLogForm'),
+  weightTagGroup: document.getElementById('weightTagGroup'),
+  weightValueInput: document.getElementById('weightValueInput'),
+  weightStatusBanner: document.getElementById('weightStatusBanner'),
+  weightTrendDelta: document.getElementById('weightTrendDelta'),
+  weightChartWrap: document.getElementById('weightChartWrap'),
+  weightHistoryCard: document.getElementById('weightHistoryCard'),
+  weightHistoryList: document.getElementById('weightHistoryList'),
+  clearWeightBtn: document.getElementById('clearWeightBtn'),
+  openSettingsFromWeightBtn: document.getElementById('openSettingsFromWeightBtn'),
+  weightApiStatusText: document.getElementById('weightApiStatusText'),
+  // 方案 07 沉浸全屏相机可选增强节点（方案 05 下为 null，零影响）
+  headerModePill: document.getElementById('headerModePill'),
+  camBackdrop: document.getElementById('camBackdrop'),
+  toggleLiveCamBtn: document.getElementById('toggleLiveCamBtn'),
+  liveCameraVideo: document.getElementById('liveCameraVideo'),
+  liveCaptureCanvas: document.getElementById('liveCaptureCanvas'),
+  cameraCta: document.getElementById('cameraCta'),
   settingsModal: document.getElementById('settingsModal'),
   closeSettingsBtn: document.getElementById('closeSettingsBtn'),
   settingsForm: document.getElementById('settingsForm'),
@@ -256,36 +330,80 @@ function showBanner(el, message, isError = false) {
   el.classList.toggle('is-error', isError);
 }
 
+function saveWeightData() {
+  try {
+    localStorage.setItem(STORAGE_KEY_WEIGHT, JSON.stringify(state.weight));
+  } catch {
+    // 忽略存储限制
+  }
+}
+
 function updateApiStatusUi() {
   const ready = Boolean(state.settings.apiKey || state.hasServerKey);
-  els.openSettingsBtn.classList.toggle('has-key', ready);
-  els.apiStatusText.textContent = ready ? '已连接' : '配置 Key';
+  if (els.weightApiStatusText) {
+    els.weightApiStatusText.classList.toggle('is-ready', ready);
+    els.weightApiStatusText.textContent = ready ? '已连接' : '未配置';
+  }
+}
+
+function syncScheme07Chrome() {
+  if (els.camBackdrop) {
+    const isFrost =
+      state.activeTab === 'weight' ||
+      (state.activeTab === 'snack' && !els.reportSection.hidden) ||
+      (state.activeTab === 'meal' && !els.mealReportSection.hidden);
+    els.camBackdrop.dataset.stage = isFrost ? 'frost' : 'camera';
+  }
+  if (els.headerModePill) {
+    if (state.activeTab === 'snack') {
+      els.headerModePill.textContent = getProfileLabel(state.profileId);
+    } else if (state.activeTab === 'meal') {
+      const eaten = state.daily.logs.reduce((s, l) => s + (Number(l.kcal) || 0), 0);
+      els.headerModePill.textContent = `今日 ${eaten} kcal`;
+    } else {
+      const latest = state.weight.logs[0];
+      els.headerModePill.textContent = latest
+        ? `${formatWeightVal(latest.kg, state.weight.unit)} ${getUnitLabel(state.weight.unit)}`
+        : '轻盈曲线';
+    }
+  }
 }
 
 function switchTab(nextTab) {
-  state.activeTab = nextTab === 'meal' ? 'meal' : 'snack';
-  const isSnack = state.activeTab === 'snack';
-  els.tabSnack.setAttribute('aria-selected', String(isSnack));
-  els.tabMeal.setAttribute('aria-selected', String(!isSnack));
-  els.panelSnack.hidden = !isSnack;
-  els.panelMeal.hidden = isSnack;
+  const validTab = nextTab === 'meal' || nextTab === 'weight' ? nextTab : 'snack';
+  state.activeTab = validTab;
+  els.tabSnack.setAttribute('aria-selected', String(validTab === 'snack'));
+  els.tabMeal.setAttribute('aria-selected', String(validTab === 'meal'));
+  els.tabWeight.setAttribute('aria-selected', String(validTab === 'weight'));
+  els.panelSnack.hidden = validTab !== 'snack';
+  els.panelMeal.hidden = validTab !== 'meal';
+  els.panelWeight.hidden = validTab !== 'weight';
+  syncScheme07Chrome();
   window.scrollTo({ top: 0, behavior: 'auto' });
 }
 
 // ============================================================
-// 模块 A：扫配料
+// 模块 A：扫配料（正五边形 5 圆星环环绕中央快门）
 // ============================================================
 function renderProfiles() {
   els.profileGroup.innerHTML = '';
-  for (const id of PROFILE_UI_ORDER) {
+  PROFILE_UI_ORDER.forEach((id, idx) => {
     const meta = PROFILE_UI_COPY[id];
-    if (!meta) continue;
+    if (!meta) return;
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'profile-pill';
+    btn.className = `orbit-node orbit-pos-${idx}`;
     btn.role = 'radio';
-    btn.textContent = meta.label;
+    btn.setAttribute('aria-label', meta.label);
     btn.setAttribute('aria-checked', String(id === state.profileId));
+
+    const lines = meta.circleLines || [meta.label];
+    for (const line of lines) {
+      const span = document.createElement('span');
+      span.textContent = line;
+      btn.appendChild(span);
+    }
+
     btn.addEventListener('click', () => {
       state.profileId = id;
       renderProfiles();
@@ -299,12 +417,13 @@ function renderProfiles() {
       }
     });
     els.profileGroup.appendChild(btn);
-  }
+  });
   const activeCopy = PROFILE_UI_COPY[state.profileId] || PROFILE_UI_COPY.diet;
   if (els.activeProfileBadge) {
     els.activeProfileBadge.textContent = `${activeCopy.label}模式`;
   }
   els.profileFocusText.textContent = activeCopy.focus;
+  syncScheme07Chrome();
 }
 
 function renderReport(report, imageDataUrl = '', shouldScroll = true) {
@@ -428,6 +547,7 @@ function renderReport(report, imageDataUrl = '', shouldScroll = true) {
   if (shouldScroll) {
     els.reportSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
+  syncScheme07Chrome();
 }
 
 function renderHistory() {
@@ -679,6 +799,7 @@ function renderMealReport(report, imageDataUrl = '', shouldScroll = true) {
   if (shouldScroll) {
     els.mealReportSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
+  syncScheme07Chrome();
 }
 
 // ============================================================
@@ -771,7 +892,7 @@ async function handleSnackImagePicked(file) {
 
     const apiKey = String(state.settings.apiKey || '').trim();
     if (!apiKey) {
-      showBanner(els.statusBanner, '拍照识图前请先点右上角「配置 Key」，或者点下方「粘贴文字查」直接免费测。', true);
+      showBanner(els.statusBanner, '拍照识图前请先配置 API Key（随时可在底部「体重记录」页最下方修改），或点下方「粘贴文字查」直接测。', true);
       els.settingsModal.showModal();
       return;
     }
@@ -855,7 +976,7 @@ async function handleMealImagePicked(file) {
 
     const apiKey = String(state.settings.apiKey || '').trim();
     if (!apiKey) {
-      showBanner(els.mealStatusBanner, '拍餐前请先点右上角「配置 Key」，或点下方「输菜名算热量」直接体验。', true);
+      showBanner(els.mealStatusBanner, '拍餐前请先配置 API Key（随时可在底部「体重记录」页最下方修改），或点下方「输菜名算热量」直接体验。', true);
       els.settingsModal.showModal();
       return;
     }
@@ -1336,12 +1457,368 @@ async function initConfig() {
   }
 }
 
+// ============================================================
+// 模块 C：体重记录（本地持久化 + 斤/kg 切换 + BMI + SVG 趋势图）
+// ============================================================
+function formatWeightVal(kg, unit = state.weight.unit) {
+  const num = Number(kg);
+  if (!Number.isFinite(num) || num <= 0) return '--.-';
+  const display = unit === 'jin' ? num * 2 : num;
+  return display.toFixed(1);
+}
+
+function getUnitLabel(unit = state.weight.unit) {
+  return unit === 'jin' ? '斤' : 'kg';
+}
+
+function renderWeightChart(logs, unit, targetKg) {
+  if (!logs.length) {
+    els.weightTrendDelta.textContent = '暂无曲线';
+    els.weightTrendDelta.className = 'weight-delta-text';
+    els.weightChartWrap.innerHTML = '<p class="weight-empty-hint">记满 2 次体重后，这里会自动绘出你的轻盈趋势线</p>';
+    return;
+  }
+
+  // 取最近 10 笔，按时间从旧到新排列
+  const recent = [...logs].slice(0, 10).reverse();
+  const values = recent.map((item) => (unit === 'jin' ? item.kg * 2 : item.kg));
+  const targetDisp = targetKg ? (unit === 'jin' ? targetKg * 2 : targetKg) : null;
+
+  if (recent.length >= 2) {
+    const delta = values[values.length - 1] - values[0];
+    const absText = Math.abs(delta).toFixed(1);
+    const unitTxt = getUnitLabel(unit);
+    if (Math.abs(delta) < 0.05) {
+      els.weightTrendDelta.textContent = `近 ${recent.length} 次持平`;
+      els.weightTrendDelta.className = 'weight-delta-text';
+    } else if (delta < 0) {
+      els.weightTrendDelta.textContent = `近 ${recent.length} 次 -${absText} ${unitTxt}`;
+      els.weightTrendDelta.className = 'weight-delta-text is-down';
+    } else {
+      els.weightTrendDelta.textContent = `近 ${recent.length} 次 +${absText} ${unitTxt}`;
+      els.weightTrendDelta.className = 'weight-delta-text is-up';
+    }
+  } else {
+    els.weightTrendDelta.textContent = '已记 1 次';
+    els.weightTrendDelta.className = 'weight-delta-text';
+  }
+
+  const W = 320;
+  const H = 152;
+  const padL = 26;
+  const padR = 26;
+  const padT = 26;
+  const padB = 28;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+
+  const allY = targetDisp ? [...values, targetDisp] : [...values];
+  let minY = Math.min(...allY);
+  let maxY = Math.max(...allY);
+  if (maxY - minY < 1.2) {
+    minY -= 0.8;
+    maxY += 0.8;
+  } else {
+    const span = maxY - minY;
+    minY -= span * 0.16;
+    maxY += span * 0.16;
+  }
+
+  const toX = (i) =>
+    recent.length === 1 ? padL + plotW / 2 : padL + (plotW * i) / (recent.length - 1);
+  const toY = (v) => padT + plotH * (1 - (v - minY) / (maxY - minY));
+
+  const pts = recent.map((item, i) => ({
+    x: Number(toX(i).toFixed(1)),
+    y: Number(toY(values[i]).toFixed(1)),
+    valText: values[i].toFixed(1),
+    dateLabel: (item.dateKey || '').slice(5)
+  }));
+
+  const linePath = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x},${p.y}`).join(' ');
+  const areaPath =
+    pts.length > 1
+      ? `${linePath} L${pts[pts.length - 1].x},${padT + plotH} L${pts[0].x},${padT + plotH} Z`
+      : '';
+
+  let targetSvg = '';
+  if (targetDisp) {
+    const ty = Number(toY(targetDisp).toFixed(1));
+    targetSvg = `
+      <line x1="${padL}" y1="${ty}" x2="${W - padR}" y2="${ty}" stroke="#89a874" stroke-width="1.2" stroke-dasharray="4 4" opacity="0.75"/>
+      <text x="${W - padR}" y="${Math.max(14, ty - 5)}" text-anchor="end" fill="#527441" font-size="10.5" font-weight="600">目标 ${targetDisp.toFixed(1)}</text>
+    `;
+  }
+
+  // 标注首点、尾点与最值点，避免拥挤重叠
+  const labelIndices = new Set([0, pts.length - 1]);
+  if (pts.length >= 4) {
+    let minIdx = 0;
+    let maxIdx = 0;
+    values.forEach((v, idx) => {
+      if (v < values[minIdx]) minIdx = idx;
+      if (v > values[maxIdx]) maxIdx = idx;
+    });
+    labelIndices.add(minIdx);
+    labelIndices.add(maxIdx);
+  }
+
+  const dotsSvg = pts
+    .map((p, i) => {
+      const isLast = i === pts.length - 1;
+      const showVal = labelIndices.has(i);
+      const showDate = i === 0 || isLast || (pts.length <= 5);
+      return `
+        <circle cx="${p.x}" cy="${p.y}" r="${isLast ? 5 : 3.8}" fill="${isLast ? '#527441' : '#ffffff'}" stroke="#527441" stroke-width="2.2"/>
+        ${showVal ? `<text x="${p.x}" y="${Math.max(14, p.y - 10)}" text-anchor="middle" fill="${isLast ? '#212a1e' : '#687564'}" font-size="11" font-weight="${isLast ? '700' : '600'}">${p.valText}</text>` : ''}
+        ${showDate ? `<text x="${p.x}" y="${H - 6}" text-anchor="middle" fill="#939f8e" font-size="10.5">${p.dateLabel}</text>` : ''}
+      `;
+    })
+    .join('');
+
+  els.weightChartWrap.innerHTML = `
+    <svg class="weight-chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="近期体重变化折线图">
+      <defs>
+        <linearGradient id="weightAreaGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#688b52" stop-opacity="0.22"/>
+          <stop offset="100%" stop-color="#688b52" stop-opacity="0.01"/>
+        </linearGradient>
+      </defs>
+      <line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="#edf1ea" stroke-width="1"/>
+      ${targetSvg}
+      ${areaPath ? `<path d="${areaPath}" fill="url(#weightAreaGrad)"/>` : ''}
+      ${pts.length > 1 ? `<path d="${linePath}" fill="none" stroke="#527441" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>` : ''}
+      ${dotsSvg}
+    </svg>
+  `;
+}
+
+function renderWeightModule() {
+  const { unit, targetKg, heightCm, logs } = state.weight;
+  const unitTxt = getUnitLabel(unit);
+
+  els.unitJinBtn.setAttribute('aria-checked', String(unit === 'jin'));
+  els.unitKgBtn.setAttribute('aria-checked', String(unit === 'kg'));
+  els.weightCurrentUnit.textContent = unitTxt;
+  els.weightTargetLabel.textContent = `目标体重（${unitTxt}）`;
+  els.weightValueInput.placeholder = unit === 'jin' ? '输入体重，例 104.6' : '输入体重，例 52.3';
+  els.weightTargetInput.placeholder = unit === 'jin' ? '例如 98' : '例如 49';
+  els.weightTargetInput.value = targetKg ? formatWeightVal(targetKg, unit) : '';
+  els.weightHeightInput.value = heightCm ? String(heightCm) : '';
+
+  const latest = logs[0] || null;
+  els.weightCurrentVal.textContent = latest ? formatWeightVal(latest.kg, unit) : '--.-';
+
+  if (!latest) {
+    els.weightGoalDiffText.textContent = targetKg
+      ? `目标 ${formatWeightVal(targetKg, unit)} ${unitTxt} · 记下第一笔开启曲线`
+      : '记下第一笔，开启轻盈曲线';
+    els.weightGoalDiffText.classList.remove('is-over');
+  } else if (targetKg) {
+    const diffDisp = (latest.kg - targetKg) * (unit === 'jin' ? 2 : 1);
+    if (Math.abs(diffDisp) < 0.08) {
+      els.weightGoalDiffText.textContent = `已达成目标 ${formatWeightVal(targetKg, unit)} ${unitTxt}，继续保持`;
+    } else if (diffDisp > 0) {
+      els.weightGoalDiffText.textContent = `目标 ${formatWeightVal(targetKg, unit)} ${unitTxt} · 还差 ${diffDisp.toFixed(1)} ${unitTxt}`;
+    } else {
+      els.weightGoalDiffText.textContent = `已低于目标 ${Math.abs(diffDisp).toFixed(1)} ${unitTxt}，注意均衡营养`;
+    }
+  } else {
+    els.weightGoalDiffText.textContent = `最近记录于 ${latest.dateKey.slice(5)} ${latest.timeText} · 点「设目标」可看差距`;
+  }
+
+  // BMI 状态条
+  if (latest && heightCm && heightCm >= 120) {
+    const hM = heightCm / 100;
+    const bmi = latest.kg / (hM * hM);
+    let label = '标准轻盈';
+    if (bmi < 18.5) label = '偏轻';
+    else if (bmi >= 28) label = '偏高';
+    else if (bmi >= 24) label = '略偏重';
+    // 映射到 15 ~ 32 区间百分比
+    const pct = Math.max(4, Math.min(96, ((bmi - 15) / (32 - 15)) * 100));
+    els.bmiStrip.hidden = false;
+    els.bmiText.textContent = `BMI ${bmi.toFixed(1)}（身高 ${heightCm}cm）`;
+    els.bmiStatusText.textContent = label;
+    els.bmiPin.style.left = `${pct.toFixed(1)}%`;
+  } else {
+    els.bmiStrip.hidden = true;
+  }
+
+  // 时段单选态
+  els.weightTagGroup.querySelectorAll('.weight-tag-btn').forEach((btn) => {
+    btn.setAttribute('aria-checked', String(btn.dataset.tag === state.weightTag));
+  });
+
+  // 渲染 SVG 折线图
+  renderWeightChart(logs, unit, targetKg);
+  syncScheme07Chrome();
+
+  // 渲染历史记录列表
+  if (!logs.length) {
+    els.weightHistoryCard.hidden = true;
+  } else {
+    els.weightHistoryCard.hidden = false;
+    els.weightHistoryList.innerHTML = '';
+    logs.forEach((entry, idx) => {
+      const li = document.createElement('li');
+      li.className = 'weight-history-item';
+
+      const left = document.createElement('div');
+      left.className = 'weight-item-left';
+
+      const valRow = document.createElement('div');
+      valRow.className = 'weight-item-val-row';
+      const valSpan = document.createElement('span');
+      valSpan.className = 'weight-item-val';
+      valSpan.textContent = `${formatWeightVal(entry.kg, unit)} ${unitTxt}`;
+      valRow.appendChild(valSpan);
+
+      const prev = logs[idx + 1];
+      if (prev) {
+        const diff = (entry.kg - prev.kg) * (unit === 'jin' ? 2 : 1);
+        const diffSpan = document.createElement('span');
+        diffSpan.className = 'weight-item-diff';
+        if (Math.abs(diff) < 0.05) {
+          diffSpan.textContent = '持平';
+        } else if (diff < 0) {
+          diffSpan.classList.add('is-down');
+          diffSpan.textContent = `${diff.toFixed(1)} ${unitTxt}`;
+        } else {
+          diffSpan.classList.add('is-up');
+          diffSpan.textContent = `+${diff.toFixed(1)} ${unitTxt}`;
+        }
+        valRow.appendChild(diffSpan);
+      }
+
+      const meta = document.createElement('p');
+      meta.className = 'weight-item-meta';
+      meta.textContent = `${entry.dateKey} ${entry.timeText} · ${entry.tag || '日常'}`;
+      left.append(valRow, meta);
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'subtle-action danger-text';
+      delBtn.textContent = '删除';
+      delBtn.addEventListener('click', () => {
+        state.weight.logs = state.weight.logs.filter((x) => x.id !== entry.id);
+        saveWeightData();
+        renderWeightModule();
+      });
+
+      li.append(left, delBtn);
+      els.weightHistoryList.appendChild(li);
+    });
+  }
+}
+
 window.addEventListener('scroll', () => {
   els.topbar.classList.toggle('is-scrolled', window.scrollY > 8);
 }, { passive: true });
 
 els.tabSnack.addEventListener('click', () => switchTab('snack'));
 els.tabMeal.addEventListener('click', () => switchTab('meal'));
+els.tabWeight.addEventListener('click', () => switchTab('weight'));
+
+// 体重记录事件绑定
+els.unitJinBtn.addEventListener('click', () => {
+  state.weight.unit = 'jin';
+  saveWeightData();
+  renderWeightModule();
+});
+
+els.unitKgBtn.addEventListener('click', () => {
+  state.weight.unit = 'kg';
+  saveWeightData();
+  renderWeightModule();
+});
+
+els.editWeightGoalBtn.addEventListener('click', () => {
+  els.weightGoalForm.hidden = !els.weightGoalForm.hidden;
+  if (!els.weightGoalForm.hidden) els.weightTargetInput.focus();
+});
+
+els.weightGoalForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const unit = state.weight.unit;
+  const rawTarget = Number(els.weightTargetInput.value);
+  const rawHeight = Number(els.weightHeightInput.value);
+
+  if (els.weightTargetInput.value.trim() !== '') {
+    const targetKg = unit === 'jin' ? rawTarget / 2 : rawTarget;
+    if (!Number.isFinite(targetKg) || targetKg < 25 || targetKg > 200) {
+      showBanner(els.weightStatusBanner, `请输入合理的目标体重（${unit === 'jin' ? '50–400 斤' : '25–200 kg'}）。`, true);
+      return;
+    }
+    state.weight.targetKg = Number(targetKg.toFixed(2));
+  } else {
+    state.weight.targetKg = null;
+  }
+
+  if (els.weightHeightInput.value.trim() !== '') {
+    if (!Number.isFinite(rawHeight) || rawHeight < 120 || rawHeight > 220) {
+      showBanner(els.weightStatusBanner, '请输入合理的身高（120–220 cm）。', true);
+      return;
+    }
+    state.weight.heightCm = Math.round(rawHeight);
+  } else {
+    state.weight.heightCm = null;
+  }
+
+  saveWeightData();
+  els.weightGoalForm.hidden = true;
+  showBanner(els.weightStatusBanner, '已保存目标体重与身高设置。');
+  renderWeightModule();
+});
+
+els.weightTagGroup.querySelectorAll('.weight-tag-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    state.weightTag = btn.dataset.tag || '晨起空腹';
+    renderWeightModule();
+  });
+});
+
+els.weightLogForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const unit = state.weight.unit;
+  const rawVal = Number(els.weightValueInput.value);
+  const kg = unit === 'jin' ? rawVal / 2 : rawVal;
+  if (!Number.isFinite(kg) || kg < 25 || kg > 200) {
+    showBanner(els.weightStatusBanner, `请输入合理的体重数值（${unit === 'jin' ? '50–400 斤' : '25–200 kg'}）。`, true);
+    return;
+  }
+
+  const prev = state.weight.logs[0] || null;
+  const entry = {
+    id: `${Date.now()}`,
+    kg: Number(kg.toFixed(2)),
+    tag: state.weightTag,
+    dateKey: getTodayDateKey(),
+    timeText: new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }),
+    ts: Date.now()
+  };
+
+  state.weight.logs = [entry, ...state.weight.logs].slice(0, 90);
+  saveWeightData();
+  els.weightValueInput.value = '';
+
+  const unitTxt = getUnitLabel(unit);
+  let msg = `已记录 ${formatWeightVal(entry.kg, unit)} ${unitTxt}（${entry.tag}）。`;
+  if (prev) {
+    const diff = (entry.kg - prev.kg) * (unit === 'jin' ? 2 : 1);
+    if (diff < -0.05) msg += ` 比上次轻了 ${Math.abs(diff).toFixed(1)} ${unitTxt}！`;
+    else if (diff > 0.05) msg += ` 比上次多 ${diff.toFixed(1)} ${unitTxt}，放轻松正常波动。`;
+  }
+  showBanner(els.weightStatusBanner, msg);
+  renderWeightModule();
+});
+
+els.clearWeightBtn.addEventListener('click', () => {
+  state.weight.logs = [];
+  saveWeightData();
+  showBanner(els.weightStatusBanner, '已清空本地体重记录。');
+  renderWeightModule();
+});
 
 els.cameraInput.addEventListener('change', (e) => handleSnackImagePicked(e.target.files?.[0]));
 els.galleryInput.addEventListener('change', (e) => handleSnackImagePicked(e.target.files?.[0]));
@@ -1518,7 +1995,9 @@ els.logMealTodayBtn.addEventListener('click', () => {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 });
 
-els.openSettingsBtn.addEventListener('click', () => els.settingsModal.showModal());
+if (els.openSettingsFromWeightBtn) {
+  els.openSettingsFromWeightBtn.addEventListener('click', () => els.settingsModal.showModal());
+}
 els.closeSettingsBtn.addEventListener('click', () => els.settingsModal.close());
 els.providerSelect.addEventListener('change', (e) => syncProviderFields(e.target.value, false));
 
@@ -1620,11 +2099,74 @@ if (els.forceUpdateBtn) {
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js?v=17').catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=18').catch(() => {});
   });
+}
+
+// 方案 07 真机实时摄像头取景开关（支持 HTTPS 手机端真相机铺满背景并一拍即抓帧）
+let liveCameraStream = null;
+function stopLiveCamera() {
+  if (liveCameraStream) {
+    liveCameraStream.getTracks().forEach((t) => t.stop());
+    liveCameraStream = null;
+  }
+  if (els.liveCameraVideo) {
+    els.liveCameraVideo.srcObject = null;
+    els.liveCameraVideo.hidden = true;
+  }
+  if (els.toggleLiveCamBtn) {
+    els.toggleLiveCamBtn.textContent = '实景取景';
+    els.toggleLiveCamBtn.classList.remove('is-live');
+  }
+}
+
+if (els.toggleLiveCamBtn && els.liveCameraVideo) {
+  els.toggleLiveCamBtn.addEventListener('click', async () => {
+    if (liveCameraStream) {
+      stopLiveCamera();
+      return;
+    }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      showBanner(els.statusBanner, '当前浏览器需 HTTPS 环境才能实时取景，直接点中央快门拍照一样好用。', true);
+      return;
+    }
+    try {
+      liveCameraStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } },
+        audio: false
+      });
+      els.liveCameraVideo.srcObject = liveCameraStream;
+      els.liveCameraVideo.hidden = false;
+      els.toggleLiveCamBtn.textContent = '关闭实景';
+      els.toggleLiveCamBtn.classList.add('is-live');
+      showBanner(els.statusBanner, '');
+    } catch {
+      showBanner(els.statusBanner, '未开启摄像头权限，直接点中央快门调用系统相机拍照即可。', true);
+    }
+  });
+
+  if (els.cameraCta && els.liveCaptureCanvas) {
+    els.cameraCta.addEventListener('click', (e) => {
+      if (!liveCameraStream || els.liveCameraVideo.hidden || !els.liveCameraVideo.videoWidth) return;
+      e.preventDefault();
+      const canvas = els.liveCaptureCanvas;
+      canvas.width = els.liveCameraVideo.videoWidth;
+      canvas.height = els.liveCameraVideo.videoHeight;
+      canvas.getContext('2d').drawImage(els.liveCameraVideo, 0, 0);
+      canvas.toBlob(
+        (blob) => {
+          if (blob) handleSnackImagePicked(new File([blob], 'live-frame.jpg', { type: 'image/jpeg' }));
+        },
+        'image/jpeg',
+        0.85
+      );
+    });
+  }
 }
 
 renderProfiles();
 renderHistory();
 renderDailyBudget();
+renderWeightModule();
+syncScheme07Chrome();
 initConfig();

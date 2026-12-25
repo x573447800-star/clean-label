@@ -4,9 +4,10 @@
 export const PROFILES = [
   { id: 'general', label: '通用', focus: '关注反式脂肪、高糖高钠与冗余添加剂' },
   { id: 'child', label: '儿童', focus: '严查人工色素、防腐剂、代糖、咖啡因与高钠' },
-  { id: 'diet', label: '减脂', focus: '严查隐形糖、高热量密度、精炼油脂与高碳水' },
+  { id: 'diet', label: '轻糖控', focus: '严查隐形糖、高热量密度、精炼油脂与高碳水' },
+  { id: 'skin', label: '润肤选', focus: '抗糖抗痘：严查游离糖/糖浆、反式脂肪、精炼油与高钠' },
   { id: 'pregnant', label: '孕妇', focus: '严查咖啡因、酒精、高钠与争议防腐剂' },
-  { id: 'low_sodium', label: '控钠', focus: '严查高钠盐分、味精呈味核苷酸与高嘌呤提取物' }
+  { id: 'low_sodium', label: '低钠去肿', focus: '严查高钠盐分、味精呈味核苷酸与重口调味' }
 ];
 
 // 常见高关注配料与添加剂词典（结合 GB 2760 常见预包装零食成分）
@@ -16,7 +17,7 @@ export const INGREDIENT_RULES = [
     category: '反式脂肪马甲',
     keywords: ['植脂末', '氢化植物油', '部分氢化', '人造奶油', '起酥油', '代可可脂', '麦淇淋', '植物奶油', '精炼植物油'],
     basePenalty: 12,
-    profileMultipliers: { child: 1.4, diet: 1.35, pregnant: 1.35 },
+    profileMultipliers: { child: 1.4, diet: 1.35, skin: 1.45, pregnant: 1.35 },
     severity: 'high',
     plainNote: '常见反式脂肪或高饱和脂肪来源，即使营养表标注 0 反式脂肪（国标低于 0.3g/100g 可标 0），多吃仍加重心血管负担。'
   },
@@ -25,7 +26,7 @@ export const INGREDIENT_RULES = [
     category: '游离糖 / 隐形升糖',
     keywords: ['果葡糖浆', '高果糖玉米糖浆', '麦芽糖浆', '白砂糖', '绵白糖', '葡萄糖浆', '麦芽糊精', '结晶果糖', '焦糖糖浆', '海藻糖', '浓缩果汁'],
     basePenalty: 6,
-    profileMultipliers: { child: 1.35, diet: 1.8, pregnant: 1.3 },
+    profileMultipliers: { child: 1.35, diet: 1.8, skin: 1.9, pregnant: 1.3 },
     severity: 'medium',
     plainNote: '快速拉高血糖的游离糖或高升糖碳水；若排在配料表前三位，说明这包零食含糖量偏高。'
   },
@@ -43,7 +44,7 @@ export const INGREDIENT_RULES = [
     category: '人工合成色素',
     keywords: ['柠檬黄', '日落黄', '胭脂红', '诱惑红', '亮蓝', '靛蓝', '赤藓红', '焦糖色'],
     basePenalty: 10,
-    profileMultipliers: { child: 2.0, pregnant: 1.5 },
+    profileMultipliers: { child: 2.0, skin: 1.4, pregnant: 1.5 },
     severity: 'high',
     plainNote: '纯为卖相服务的人工色素，无任何营养价值，3 岁以下及学龄儿童零食建议优先避雷。'
   },
@@ -52,7 +53,7 @@ export const INGREDIENT_RULES = [
     category: '防腐剂 / 抗氧化剂',
     keywords: ['苯甲酸钠', '山梨酸钾', '脱氢乙酸钠', '丙酸钙', '亚硝酸钠', '特丁基对苯二酚', 'TBHQ', '丁基羟基茴香醚', 'BHA', 'BHT'],
     basePenalty: 9,
-    profileMultipliers: { child: 1.7, pregnant: 1.6 },
+    profileMultipliers: { child: 1.7, skin: 1.35, pregnant: 1.6 },
     severity: 'high',
     plainNote: '延长货架期的化学防腐或抗氧化剂（如脱氢乙酸钠新国标已大幅收紧烘焙使用），尽量选短保清洁配料。'
   },
@@ -61,7 +62,7 @@ export const INGREDIENT_RULES = [
     category: '重口增鲜 / 隐形钠',
     keywords: ['谷氨酸钠', '呈味核苷酸二钠', '酵母抽提物', '食用香精', '食品用香精', '食用盐', '酸水解植物蛋白'],
     basePenalty: 4,
-    profileMultipliers: { child: 1.5, low_sodium: 2.2 },
+    profileMultipliers: { child: 1.5, skin: 1.3, low_sodium: 2.2 },
     severity: 'medium',
     plainNote: '重口调味组合，容易不知不觉摄入过多钠离子，控钠、痛风和儿童人群需特别留心。'
   },
@@ -298,15 +299,15 @@ export function evaluateSnack(input, profileId = 'general') {
   const fatG = Number(nutrition.fatG) || 0;
 
   if (sodiumMg >= 600) {
-    score -= profile.id === 'low_sodium' || profile.id === 'child' ? 16 : 9;
+    score -= profile.id === 'low_sodium' || profile.id === 'child' ? 16 : profile.id === 'skin' ? 11 : 9;
   } else if (sodiumMg >= 400) {
-    score -= profile.id === 'low_sodium' || profile.id === 'child' ? 9 : 5;
+    score -= profile.id === 'low_sodium' || profile.id === 'child' ? 9 : profile.id === 'skin' ? 7 : 5;
   }
 
   if (sugarG >= 15) {
-    score -= profile.id === 'diet' || profile.id === 'child' ? 12 : 7;
+    score -= profile.id === 'diet' || profile.id === 'child' || profile.id === 'skin' ? 12 : 7;
   } else if (sugarG >= 8) {
-    score -= profile.id === 'diet' ? 8 : 3;
+    score -= profile.id === 'diet' || profile.id === 'skin' ? 8 : 3;
   }
 
   // 减脂人群额外关注高热量密度且高碳水/高油

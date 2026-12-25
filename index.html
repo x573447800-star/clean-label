@@ -7,75 +7,55 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="识食">
-  <title>识食 · 抹茶拿铁轻控糖配料与热量</title>
-  <link rel="manifest" href="./manifest.json?v=17">
-  <link rel="icon" type="image/png" href="./logo.png?v=17">
-  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=17">
-  <link rel="stylesheet" href="./styles.css?v=17">
+  <title>识食 · 轻糖控配料、热量与体重记录</title>
+  <link rel="manifest" href="./manifest.json?v=18">
+  <link rel="icon" type="image/png" href="./logo.png?v=18">
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=18">
+  <link rel="stylesheet" href="./styles.css?v=18">
 </head>
 <body>
   <div class="app-shell">
-    <!-- 方案 05 标志性浓郁抹茶拿铁绿头部撞色区（完整适配 iPhone 灵动岛安全区） -->
+    <!-- 方案 05 浓郁抹茶拿铁绿头部撞色区（极简去工具按钮，完整适配 iPhone 灵动岛安全区） -->
     <header class="matcha-hero-header" id="topbar">
       <div class="header-row">
         <a href="#top" class="brand" aria-label="识食首页">
-          <img class="brand-logo-img" src="./logo.png?v=17" alt="识食 Logo" width="40" height="40">
+          <img class="brand-logo-img" src="./logo.png?v=18" alt="识食 Logo" width="40" height="40">
           <span class="brand-name">识食</span>
         </a>
-
-        <button type="button" class="header-pill-btn" id="openSettingsBtn" aria-label="视觉模型设置">
-          <span class="status-dot" id="apiStatusLed" aria-hidden="true"></span>
-          <span id="apiStatusText">模型设置</span>
-        </button>
       </div>
 
-      <!-- 顶部简短氛围一行字 -->
       <p class="header-tagline" id="headerTagline">买零食拍配料表 · 吃正餐算清大卡</p>
     </header>
 
     <main id="top" class="main-content">
       <!-- ================= 标签页 1：扫配料 ================= -->
       <div id="panelSnack" class="tab-panel" role="tabpanel" aria-labelledby="tabSnack">
-        <!-- 悬浮跨界纯白主卡（压在抹茶绿与奶白交界线上，1:1 方案 05 核心构图） -->
-        <section class="floating-hero-card" aria-labelledby="snackCardTitle">
-          <div class="card-summary-row">
-            <div class="summary-left">
-              <p class="summary-kicker" id="snackCardTitle">零食配料体检</p>
-              <p class="summary-big-line" id="activeProfileBadge">轻控糖模式</p>
-              <p class="summary-sub" id="profileFocusText">严查隐形糖、高热量与反式脂肪</p>
-            </div>
-
-            <!-- 右侧极简抹茶绿装饰/状态圆环 -->
-            <div class="mini-hero-ring" aria-hidden="true">
-              <svg viewBox="0 0 68 68">
-                <circle class="ring-track" cx="34" cy="34" r="27"/>
-                <circle class="ring-arc" cx="34" cy="34" r="27" stroke-dasharray="169.6" stroke-dashoffset="42"/>
-              </svg>
-              <span class="mini-ring-center-icon">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M4 16v2a2 2 0 0 0 2 2h2M16 20h2a2 2 0 0 0 2-2v-2"/>
-                  <path d="M9 12h6" stroke-linecap="round"/>
-                </svg>
-              </span>
-            </div>
+        <!-- 悬浮跨界纯白主卡：5 颗圆形偏好星环环绕中央「拍配料」快门 -->
+        <section class="floating-hero-card snack-orbit-card" aria-labelledby="activeProfileBadge">
+          <div class="orbit-card-head">
+            <h2 class="orbit-mode-title" id="activeProfileBadge">轻糖控模式</h2>
+            <p class="orbit-mode-sub" id="profileFocusText">严查隐形糖、高热量与反式脂肪，减脂期放心吃</p>
           </div>
 
-          <!-- 5 档女性高频偏好胶囊 -->
-          <div class="pill-scroll" role="radiogroup" aria-label="饮食偏好" id="profileGroup"></div>
+          <!-- 正五边形星环罗盘：5 颗正圆偏好围绕正中央「拍配料」快门 -->
+          <div class="orbit-scanner-stage">
+            <div class="orbit-ring-track" aria-hidden="true"></div>
 
-          <!-- 居中高质感抹茶圆形拍照快门图标 -->
-          <div class="camera-icon-stage">
-            <label class="camera-orb-trigger" for="cameraInput" id="cameraCta" aria-label="拍零食配料表与营养表">
-              <span class="camera-orb-halo">
-                <span class="camera-orb-core">
+            <!-- 5 颗圆形偏好按钮（由 app.js 渲染并同步无障碍状态） -->
+            <div class="orbit-ring-nodes" role="radiogroup" aria-label="饮食偏好" id="profileGroup"></div>
+
+            <!-- 正中央抹茶圆形拍照快门图标 -->
+            <label class="camera-orb-trigger orbit-center-shutter" for="cameraInput" id="cameraCta" aria-label="拍零食配料表与营养表">
+              <span class="camera-orb-halo orbit-shutter-halo">
+                <span class="camera-orb-core orbit-shutter-core">
                   <svg class="camera-orb-svg" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M4.5 10.2A2.7 2.7 0 0 1 7.2 7.5h1.5a1.5 1.5 0 0 0 1.25-.67l.75-1.13a1.5 1.5 0 0 1 1.25-.67h4.1a1.5 1.5 0 0 1 1.25.67l.75 1.13a1.5 1.5 0 0 0 1.25.67h1.5a2.7 2.7 0 0 1 2.7 2.7v9.6a2.7 2.7 0 0 1-2.7 2.7H7.2a2.7 2.7 0 0 1-2.7-2.7v-9.6Z"/>
                     <circle cx="14" cy="14.8" r="3.8"/>
                     <circle cx="19.6" cy="10.8" r="0.8" fill="currentColor" stroke="none"/>
                   </svg>
+                  <span class="orbit-shutter-label">拍配料</span>
                 </span>
               </span>
-              <span class="camera-orb-caption">拍配料</span>
             </label>
           </div>
 
@@ -188,12 +168,11 @@
 
       <!-- ================= 标签页 2：拍正餐 ================= -->
       <div id="panelMeal" class="tab-panel" role="tabpanel" aria-labelledby="tabMeal" hidden>
-        <!-- 方案 05 经典悬浮跨界热量圆环主卡（今日热量 1180 kcal + 右侧抹茶圆环 + 拍正餐大按钮） -->
         <section class="floating-hero-card" aria-labelledby="dailyBudgetTitle">
           <div class="card-summary-row">
             <div class="summary-left">
               <div class="budget-kicker-row">
-                <p class="summary-kicker" id="dailyBudgetTitle">今日热量</p>
+                <h2 class="summary-kicker" id="dailyBudgetTitle">今日热量</h2>
                 <button type="button" class="inline-chip-action" id="editTargetBtn">改目标</button>
               </div>
               <p class="kcal-hero-line">
@@ -203,7 +182,6 @@
               <p class="summary-sub" id="dailyBudgetRemainingText">目标 1500 · 还能吃 1500 大卡</p>
             </div>
 
-            <!-- 右侧方案 05 同款抹茶绿动态进度圆环 -->
             <div class="calorie-ring-box" aria-label="今日热量进度">
               <svg class="ring-svg" viewBox="0 0 88 88" aria-hidden="true">
                 <circle class="ring-bg" cx="44" cy="44" r="36"/>
@@ -215,7 +193,6 @@
             </div>
           </div>
 
-          <!-- 三大营养素轻巧横条 -->
           <div class="macro-mini-grid">
             <div class="macro-mini-item">
               <div class="macro-mini-head"><span>蛋白质</span><strong id="dailyProteinVal">0g</strong></div>
@@ -231,7 +208,6 @@
             </div>
           </div>
 
-          <!-- 内联修改每日热量目标 -->
           <form class="target-editor" id="targetEditorForm" hidden>
             <label class="field-label" for="dailyTargetInput">每日热量目标（大卡）</label>
             <div class="target-editor-row">
@@ -245,7 +221,6 @@
             </div>
           </form>
 
-          <!-- 拍正餐居中圆形快门图标 -->
           <div class="camera-icon-stage">
             <label class="camera-orb-trigger" for="mealCameraInput" aria-label="拍正餐计算热量">
               <span class="camera-orb-halo">
@@ -282,7 +257,6 @@
 
           <div class="status-banner" id="mealStatusBanner" hidden role="status" aria-live="polite"></div>
 
-          <!-- 今日已记餐次折叠明细 -->
           <details class="today-logs-details" id="todayLogsDetails" hidden>
             <summary id="todayLogsSummary">今日已记 0 顿，点击展开</summary>
             <ul class="today-logs-list" id="todayLogsList"></ul>
@@ -366,12 +340,117 @@
           </div>
         </section>
       </div>
+
+      <!-- ================= 标签页 3：体重记录 ================= -->
+      <div id="panelWeight" class="tab-panel" role="tabpanel" aria-labelledby="tabWeight" hidden>
+        <!-- 悬浮跨界主卡：当前体重、目标差值、快速记一笔与 BMI -->
+        <section class="floating-hero-card" aria-labelledby="weightCardTitle">
+          <div class="weight-top-row">
+            <h2 class="section-title" id="weightCardTitle">我的体重</h2>
+            <div class="unit-switch" role="radiogroup" aria-label="体重单位">
+              <button type="button" class="unit-btn" id="unitJinBtn" role="radio" aria-checked="true">斤</button>
+              <button type="button" class="unit-btn" id="unitKgBtn" role="radio" aria-checked="false">kg</button>
+            </div>
+          </div>
+
+          <div class="weight-hero-display">
+            <div class="weight-current-col">
+              <p class="weight-big-line">
+                <span class="kcal-big-num" id="weightCurrentVal">--.-</span>
+                <span class="kcal-unit" id="weightCurrentUnit">斤</span>
+              </p>
+              <p class="summary-sub" id="weightGoalDiffText">记下第一笔，开启轻盈曲线</p>
+            </div>
+            <button type="button" class="inline-chip-action weight-goal-btn" id="editWeightGoalBtn">设目标</button>
+          </div>
+
+          <!-- 轻巧 BMI 状态条（录入身高与体重后展示） -->
+          <div class="bmi-strip" id="bmiStrip" hidden>
+            <div class="bmi-strip-head">
+              <span class="bmi-label" id="bmiText">BMI --</span>
+              <span class="bmi-status" id="bmiStatusText">标准轻盈</span>
+            </div>
+            <div class="bmi-track" aria-hidden="true">
+              <span class="bmi-seg bmi-under"></span>
+              <span class="bmi-seg bmi-normal"></span>
+              <span class="bmi-seg bmi-over"></span>
+              <span class="bmi-seg bmi-high"></span>
+              <span class="bmi-pin" id="bmiPin" style="left: 42%"></span>
+            </div>
+          </div>
+
+          <!-- 内联目标体重 & 身高设置抽屉 -->
+          <form class="target-editor" id="weightGoalForm" hidden>
+            <div class="weight-goal-inputs">
+              <div class="field-group">
+                <label class="field-label" for="weightTargetInput" id="weightTargetLabel">目标体重（斤）</label>
+                <input id="weightTargetInput" class="text-input" type="number" inputmode="decimal" step="0.1" min="25" max="400" placeholder="例如 98">
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="weightHeightInput">身高（cm，算 BMI）</label>
+                <input id="weightHeightInput" class="text-input" type="number" inputmode="decimal" step="1" min="120" max="220" placeholder="例如 163">
+              </div>
+            </div>
+            <button type="submit" class="matcha-primary-btn compact-btn">保存目标与身高</button>
+          </form>
+
+          <!-- 快速记一笔表单 -->
+          <form class="weight-log-form" id="weightLogForm">
+            <div class="weight-tag-row" role="radiogroup" aria-label="称重时段" id="weightTagGroup">
+              <button type="button" class="weight-tag-btn" role="radio" data-tag="晨起空腹" aria-checked="true">晨起空腹</button>
+              <button type="button" class="weight-tag-btn" role="radio" data-tag="午后" aria-checked="false">午后</button>
+              <button type="button" class="weight-tag-btn" role="radio" data-tag="睡前" aria-checked="false">睡前</button>
+            </div>
+            <div class="weight-input-row">
+              <input id="weightValueInput" class="text-input weight-num-input" type="number" inputmode="decimal" step="0.1" min="25" max="400" placeholder="输入体重，例 104.6">
+              <button type="submit" class="matcha-primary-btn compact-btn weight-submit-btn">记一笔</button>
+            </div>
+          </form>
+
+          <div class="status-banner" id="weightStatusBanner" hidden role="status" aria-live="polite"></div>
+        </section>
+
+        <!-- 近期体重曲线卡片（轻量纯 SVG） -->
+        <section class="report-sheet weight-chart-card" aria-labelledby="weightTrendTitle">
+          <div class="weight-card-head">
+            <h3 class="block-title weight-sub-title" id="weightTrendTitle">体重变化趋势</h3>
+            <span class="weight-delta-text" id="weightTrendDelta">暂无曲线</span>
+          </div>
+          <div class="weight-chart-wrap" id="weightChartWrap">
+            <p class="weight-empty-hint">记满 2 次体重后，这里会自动绘出你的轻盈趋势线</p>
+          </div>
+        </section>
+
+        <!-- 历史体重明细（有记录时展示） -->
+        <section class="report-sheet weight-history-card" id="weightHistoryCard" hidden aria-labelledby="weightHistoryTitle">
+          <div class="weight-card-head">
+            <h3 class="block-title weight-sub-title" id="weightHistoryTitle">历史记录</h3>
+            <button type="button" class="subtle-action" id="clearWeightBtn">清空</button>
+          </div>
+          <ul class="weight-history-list" id="weightHistoryList"></ul>
+        </section>
+
+        <!-- 低调收纳的视觉模型与 API Key 设置行 -->
+        <button type="button" class="settings-row-card" id="openSettingsFromWeightBtn" aria-label="视觉模型与 API Key 设置">
+          <span class="settings-row-left">
+            <svg class="settings-row-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
+            </svg>
+            <span class="settings-row-title">视觉模型与 API Key 设置</span>
+          </span>
+          <span class="settings-row-right">
+            <span class="settings-row-status" id="weightApiStatusText">未配置</span>
+            <span class="settings-row-arrow" aria-hidden="true">›</span>
+          </span>
+        </button>
+      </div>
     </main>
 
     <footer class="app-footer">
       <p>识食 · 成分与热量分析仅供参考</p>
       <p class="version-bar">
-        <span>当前版本 v17</span>
+        <span>当前版本 v18</span>
         <span class="dot-sep" aria-hidden="true">·</span>
         <button type="button" class="subtle-action version-refresh-btn" id="forceUpdateBtn">更新版本</button>
       </p>
@@ -379,7 +458,7 @@
     </footer>
   </div>
 
-  <!-- 方案 05 底部纯白极简双 Tab 栏 -->
+  <!-- 方案 05 底部纯白极简三栏 Tab 栏 -->
   <nav class="bottom-tabbar" aria-label="主模式切换">
     <div class="bottom-tabbar-inner" role="tablist">
       <button type="button" class="tabbar-item" role="tab" id="tabSnack" aria-selected="true" aria-controls="panelSnack">
@@ -396,6 +475,15 @@
         </svg>
         <span>拍正餐</span>
       </button>
+      <button type="button" class="tabbar-item" role="tab" id="tabWeight" aria-selected="false" aria-controls="panelWeight">
+        <svg class="tabbar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3.5" y="4.5" width="17" height="15" rx="3.5"/>
+          <path d="M8 10.5a4.5 4.5 0 0 1 8 0"/>
+          <path d="M12 10.5l2-2.2"/>
+          <path d="M8 15.5h8"/>
+        </svg>
+        <span>体重记录</span>
+      </button>
     </div>
   </nav>
 
@@ -403,7 +491,7 @@
   <dialog class="modal-dialog" id="settingsModal" aria-labelledby="settingsModalTitle">
     <div class="modal-surface">
       <div class="modal-header">
-        <h2 id="settingsModalTitle" class="section-title">识食 · 视觉模型设置（v17）</h2>
+        <h2 id="settingsModalTitle" class="section-title">识食 · 视觉模型设置（v18）</h2>
         <button type="button" class="icon-close" id="closeSettingsBtn" aria-label="关闭设置">关闭</button>
       </div>
 
@@ -464,6 +552,6 @@
   </dialog>
 
   <canvas id="posterCanvas" width="1080" height="1920" hidden></canvas>
-  <script type="module" src="./app.js?v=17"></script>
+  <script type="module" src="./app.js?v=18"></script>
 </body>
 </html>
