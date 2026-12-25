@@ -40,7 +40,8 @@ export const DISH_CATALOG = [
   { keys: ['煎饼果子', '手抓饼', '肉夹馍'], name: '煎饼果子 / 手抓饼 / 肉夹馍', grams: 220, kcal: 485, proteinG: 14.5, fatG: 21.5, carbG: 58.0, oily: true },
   { keys: ['紫菜蛋花汤', '番茄蛋汤', '例汤'], name: '家常清汤（1碗）', grams: 240, kcal: 52, proteinG: 3.4, fatG: 2.4, carbG: 4.2, oily: false },
   { keys: ['奶茶', '珍珠奶茶', '果茶'], name: '中杯常规奶茶/果茶', grams: 450, kcal: 330, proteinG: 4.2, fatG: 12.0, carbG: 51.0, oily: false },
-  { keys: ['拿铁', '美式', '咖啡'], name: '无糖冰拿铁（1杯）', grams: 350, kcal: 128, proteinG: 6.4, fatG: 6.8, carbG: 10.2, oily: false },
+  { keys: ['美式', '冰美式', '黑咖啡'], name: '无糖美式 / 黑咖啡（1杯）', grams: 350, kcal: 15, proteinG: 0.5, fatG: 0.1, carbG: 2.5, oily: false },
+  { keys: ['拿铁', '咖啡'], name: '无糖冰拿铁（1杯）', grams: 350, kcal: 128, proteinG: 6.4, fatG: 6.8, carbG: 10.2, oily: false },
   { keys: ['豆浆', '牛奶'], name: '纯牛奶 / 无糖豆浆（1杯）', grams: 250, kcal: 135, proteinG: 8.0, fatG: 6.2, carbG: 11.5, oily: false },
   { keys: ['烤红薯', '玉米', '紫薯'], name: '蒸玉米 / 烤红薯（1根）', grams: 180, kcal: 186, proteinG: 4.4, fatG: 1.4, carbG: 40.5, oily: false }
 ];
@@ -160,18 +161,23 @@ export function parseMealFromText(rawText = '') {
       continue;
     }
 
-    // 普通单品匹配
-    const matched = DISH_CATALOG.find((d) => d.keys.some((k) => part.includes(k)));
-    if (matched) {
-      items.push({
-        name: qty === 1 ? matched.name : `${matched.name} ×${qty}`,
-        grams: Math.round(matched.grams * qty),
-        kcal: Math.round(matched.kcal * qty),
-        proteinG: Number((matched.proteinG * qty).toFixed(1)),
-        fatG: Number((matched.fatG * qty).toFixed(1)),
-        carbG: Number((matched.carbG * qty).toFixed(1)),
-        oily: matched.oily
-      });
+    // 普通单品匹配：同时命中多个独立菜品（如“黄焖鸡米饭”同时含“黄焖鸡”和“米饭”）时一并拆出
+    const matchedList = DISH_CATALOG.filter((d) => d.keys.some((k) => part.includes(k)));
+    if (matchedList.length > 0) {
+      // 防止复合菜如“隆江猪脚饭”重复再加一份纯白米饭
+      const hasComboRice = matchedList.some((d) => d.name.includes('米饭') && d.name !== '白米饭（1标准碗）');
+      const deduped = matchedList.filter((d) => !(hasComboRice && d.name === '白米饭（1标准碗）'));
+      for (const matched of deduped) {
+        items.push({
+          name: qty === 1 ? matched.name : `${matched.name} ×${qty}`,
+          grams: Math.round(matched.grams * qty),
+          kcal: Math.round(matched.kcal * qty),
+          proteinG: Number((matched.proteinG * qty).toFixed(1)),
+          fatG: Number((matched.fatG * qty).toFixed(1)),
+          carbG: Number((matched.carbG * qty).toFixed(1)),
+          oily: matched.oily
+        });
+      }
     } else {
       // 未命中常见词典时的稳健中餐单菜兜底估算
       const looksOily = /炒|炸|煎|烧|焖|烤|卤|辣|酱/.test(part);

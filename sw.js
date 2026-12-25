@@ -1,5 +1,5 @@
 // 识食 Service Worker v16：清理旧缓存，确保方案 05 抹茶拿铁撞色版即时生效
-const CACHE_NAME = 'shishi-pwa-v16';
+const CACHE_NAME = 'shishi-pwa-v17';
 
 self.addEventListener('install', () => {
   self.skipWaiting();

@@ -467,7 +467,76 @@ body {
 .fill-amber { background: var(--amber); }
 .fill-coral { background: var(--coral); }
 
-/* 方案 05 经典浓郁抹茶绿大胶囊主按钮 */
+/* 居中抹茶圆形拍照快门图标 */
+.camera-icon-stage {
+  margin-top: 22px;
+  display: flex;
+  justify-content: center;
+}
+
+.camera-orb-trigger {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.camera-orb-halo {
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle, rgba(104, 139, 82, 0.16) 0%, rgba(104, 139, 82, 0.06) 72%, transparent 100%);
+  border: 1.5px solid rgba(104, 139, 82, 0.22);
+  transition: transform 160ms var(--ease-out), border-color 160ms var(--ease-out);
+}
+
+.camera-orb-core {
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(145deg, #749a5b 0%, #4e703d 100%);
+  color: #ffffff;
+  box-shadow:
+    inset 0 1.5px 2px rgba(255, 255, 255, 0.34),
+    0 10px 24px rgba(78, 112, 61, 0.34);
+  transition: transform 150ms var(--ease-out), filter 160ms var(--ease-out);
+}
+
+.camera-orb-trigger:hover .camera-orb-core {
+  filter: brightness(1.05);
+}
+
+.camera-orb-trigger:active .camera-orb-core {
+  transform: scale(0.92);
+}
+
+.camera-orb-trigger:active .camera-orb-halo {
+  transform: scale(0.96);
+  border-color: rgba(82, 116, 65, 0.42);
+}
+
+.camera-orb-svg {
+  width: 30px;
+  height: 30px;
+}
+
+.camera-orb-caption {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--matcha-deep);
+  letter-spacing: 0.04em;
+}
+
+/* 方案 05 经典浓郁抹茶绿大胶囊主按钮（用于报告/海报/表单提交） */
 .matcha-primary-btn {
   margin-top: 18px;
   width: 100%;

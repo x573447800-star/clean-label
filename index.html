@@ -8,10 +8,10 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="识食">
   <title>识食 · 抹茶拿铁轻控糖配料与热量</title>
-  <link rel="manifest" href="./manifest.json?v=16">
-  <link rel="icon" type="image/png" href="./logo.png?v=16">
-  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=16">
-  <link rel="stylesheet" href="./styles.css?v=16">
+  <link rel="manifest" href="./manifest.json?v=17">
+  <link rel="icon" type="image/png" href="./logo.png?v=17">
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=17">
+  <link rel="stylesheet" href="./styles.css?v=17">
 </head>
 <body>
   <div class="app-shell">
@@ -19,7 +19,7 @@
     <header class="matcha-hero-header" id="topbar">
       <div class="header-row">
         <a href="#top" class="brand" aria-label="识食首页">
-          <img class="brand-logo-img" src="./logo.png?v=16" alt="识食 Logo" width="40" height="40">
+          <img class="brand-logo-img" src="./logo.png?v=17" alt="识食 Logo" width="40" height="40">
           <span class="brand-name">识食</span>
         </a>
 
@@ -63,14 +63,21 @@
           <!-- 5 档女性高频偏好胶囊 -->
           <div class="pill-scroll" role="radiogroup" aria-label="饮食偏好" id="profileGroup"></div>
 
-          <!-- 方案 05 同款浓郁抹茶绿大胶囊主按钮 -->
-          <label class="matcha-primary-btn" for="cameraInput" id="cameraCta">
-            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M4 16v2a2 2 0 0 0 2 2h2M16 20h2a2 2 0 0 0 2-2v-2"/>
-              <circle cx="12" cy="12" r="2.8"/>
-            </svg>
-            <span>扫配料 · 拍包装成分表</span>
-          </label>
+          <!-- 居中高质感抹茶圆形拍照快门图标 -->
+          <div class="camera-icon-stage">
+            <label class="camera-orb-trigger" for="cameraInput" id="cameraCta" aria-label="拍零食配料表与营养表">
+              <span class="camera-orb-halo">
+                <span class="camera-orb-core">
+                  <svg class="camera-orb-svg" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M4.5 10.2A2.7 2.7 0 0 1 7.2 7.5h1.5a1.5 1.5 0 0 0 1.25-.67l.75-1.13a1.5 1.5 0 0 1 1.25-.67h4.1a1.5 1.5 0 0 1 1.25.67l.75 1.13a1.5 1.5 0 0 0 1.25.67h1.5a2.7 2.7 0 0 1 2.7 2.7v9.6a2.7 2.7 0 0 1-2.7 2.7H7.2a2.7 2.7 0 0 1-2.7-2.7v-9.6Z"/>
+                    <circle cx="14" cy="14.8" r="3.8"/>
+                    <circle cx="19.6" cy="10.8" r="0.8" fill="currentColor" stroke="none"/>
+                  </svg>
+                </span>
+              </span>
+              <span class="camera-orb-caption">拍配料</span>
+            </label>
+          </div>
 
           <input id="cameraInput" class="sr-only" type="file" accept="image/*" capture="environment">
           <input id="galleryInput" class="sr-only" type="file" accept="image/*">
@@ -238,14 +245,21 @@
             </div>
           </form>
 
-          <!-- 拍正餐主按钮 -->
-          <label class="matcha-primary-btn meal-cta-spacing" for="mealCameraInput">
-            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.3a1.5 1.5 0 0 0 1.2-.6l.8-1.1A1.5 1.5 0 0 1 11 3.7h2a1.5 1.5 0 0 1 1.2.6l.8 1.1a1.5 1.5 0 0 0 1.2.6h1.3A2.5 2.5 0 0 1 20 8.5v8.8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.3V8.5Z"/>
-              <circle cx="12" cy="12.8" r="3.2"/>
-            </svg>
-            <span>拍正餐 · 算清本餐大卡</span>
-          </label>
+          <!-- 拍正餐居中圆形快门图标 -->
+          <div class="camera-icon-stage">
+            <label class="camera-orb-trigger" for="mealCameraInput" aria-label="拍正餐计算热量">
+              <span class="camera-orb-halo">
+                <span class="camera-orb-core">
+                  <svg class="camera-orb-svg" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M4.5 10.2A2.7 2.7 0 0 1 7.2 7.5h1.5a1.5 1.5 0 0 0 1.25-.67l.75-1.13a1.5 1.5 0 0 1 1.25-.67h4.1a1.5 1.5 0 0 1 1.25.67l.75 1.13a1.5 1.5 0 0 0 1.25.67h1.5a2.7 2.7 0 0 1 2.7 2.7v9.6a2.7 2.7 0 0 1-2.7 2.7H7.2a2.7 2.7 0 0 1-2.7-2.7v-9.6Z"/>
+                    <circle cx="14" cy="14.8" r="3.8"/>
+                    <circle cx="19.6" cy="10.8" r="0.8" fill="currentColor" stroke="none"/>
+                  </svg>
+                </span>
+              </span>
+              <span class="camera-orb-caption">拍正餐</span>
+            </label>
+          </div>
 
           <input id="mealCameraInput" class="sr-only" type="file" accept="image/*" capture="environment">
           <input id="mealGalleryInput" class="sr-only" type="file" accept="image/*">
@@ -357,7 +371,7 @@
     <footer class="app-footer">
       <p>识食 · 成分与热量分析仅供参考</p>
       <p class="version-bar">
-        <span>当前版本 v16</span>
+        <span>当前版本 v17</span>
         <span class="dot-sep" aria-hidden="true">·</span>
         <button type="button" class="subtle-action version-refresh-btn" id="forceUpdateBtn">更新版本</button>
       </p>
@@ -389,7 +403,7 @@
   <dialog class="modal-dialog" id="settingsModal" aria-labelledby="settingsModalTitle">
     <div class="modal-surface">
       <div class="modal-header">
-        <h2 id="settingsModalTitle" class="section-title">识食 · 视觉模型设置（v16）</h2>
+        <h2 id="settingsModalTitle" class="section-title">识食 · 视觉模型设置（v17）</h2>
         <button type="button" class="icon-close" id="closeSettingsBtn" aria-label="关闭设置">关闭</button>
       </div>
 
@@ -450,6 +464,6 @@
   </dialog>
 
   <canvas id="posterCanvas" width="1080" height="1920" hidden></canvas>
-  <script type="module" src="./app.js?v=16"></script>
+  <script type="module" src="./app.js?v=17"></script>
 </body>
 </html>
