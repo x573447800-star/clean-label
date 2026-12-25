@@ -8,10 +8,10 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="识食">
   <title>识食 · 轻控糖配料与热量小助手</title>
-  <link rel="manifest" href="./manifest.json?v=12">
-  <link rel="icon" type="image/png" href="./logo.png?v=12">
-  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=12">
-  <link rel="stylesheet" href="./styles.css?v=12">
+  <link rel="manifest" href="./manifest.json?v=13">
+  <link rel="icon" type="image/png" href="./logo.png?v=13">
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=13">
+  <link rel="stylesheet" href="./styles.css?v=13">
 </head>
 <body>
   <div class="soft-aura" aria-hidden="true"></div>
@@ -21,7 +21,7 @@
     <header class="topbar" id="topbar">
       <div class="topbar-inner">
         <a href="#top" class="brand" aria-label="识食首页">
-          <img class="brand-logo-img" src="./logo.png?v=12" alt="识食 Logo" width="38" height="38">
+          <img class="brand-logo-img" src="./logo.png?v=13" alt="识食 Logo" width="38" height="38">
           <span class="brand-name">识食</span>
         </a>
 
@@ -349,6 +349,11 @@
 
     <footer class="app-footer">
       <p>识食 · 成分与热量分析仅供参考</p>
+      <p class="version-bar">
+        <span>当前版本 v13</span>
+        <span class="dot-sep" aria-hidden="true">·</span>
+        <button type="button" class="subtle-action version-refresh-btn" id="forceUpdateBtn">更新版本</button>
+      </p>
       <p class="lan-hint" id="lanHint" hidden></p>
     </footer>
   </div>
@@ -377,7 +382,7 @@
   <dialog class="modal-dialog" id="settingsModal" aria-labelledby="settingsModalTitle">
     <div class="modal-surface">
       <div class="modal-header">
-        <h2 id="settingsModalTitle" class="section-title">识食 · 视觉模型设置（v12）</h2>
+        <h2 id="settingsModalTitle" class="section-title">识食 · 视觉模型设置（v13）</h2>
         <button type="button" class="icon-close" id="closeSettingsBtn" aria-label="关闭设置">关闭</button>
       </div>
 
@@ -438,6 +443,6 @@
   </dialog>
 
   <canvas id="posterCanvas" width="1080" height="1920" hidden></canvas>
-  <script type="module" src="./app.js?v=12"></script>
+  <script type="module" src="./app.js?v=13"></script>
 </body>
 </html>

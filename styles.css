@@ -1032,6 +1032,20 @@ body {
 .app-footer p { margin: 4px 0; }
 .lan-hint { color: var(--brand-green); font-weight: 600; }
 
+.version-bar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.version-refresh-btn {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--bg-soft);
+  color: var(--brand-green);
+}
+
 /* 底部悬浮奶油白毛玻璃 Dock */
 .floating-dock-wrap {
   position: fixed;

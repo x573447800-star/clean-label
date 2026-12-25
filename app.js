@@ -1,6 +1,6 @@
 // 识食 · 年轻女性轻奢清爽版双模式 PWA 控制器（默认轻控糖 + 1500 大卡目标 + 小红书奶油杂志风海报）
-import { PROFILES, evaluateSnack } from './shared/gb2760-engine.mjs?v=12';
-import { OIL_LEVELS, PORTION_RATIOS, parseMealFromText, evaluateMeal } from './shared/meal-engine.mjs?v=12';
+import { PROFILES, evaluateSnack } from './shared/gb2760-engine.mjs?v=13';
+import { OIL_LEVELS, PORTION_RATIOS, parseMealFromText, evaluateMeal } from './shared/meal-engine.mjs?v=13';
 import {
   PROVIDER_PRESETS,
   VISION_EXTRACTION_PROMPT,
@@ -8,7 +8,7 @@ import {
   parseNutritionFromText,
   callVisionModel,
   testVisionConnection
-} from './shared/vision-client.mjs?v=12';
+} from './shared/vision-client.mjs?v=13';
 
 const STORAGE_KEY_SETTINGS = 'clean_label_api_settings_v1';
 const STORAGE_KEY_HISTORY = 'clean_label_scan_history_v1';
@@ -180,6 +180,7 @@ const els = {
   logMealTodayBtn: document.getElementById('logMealTodayBtn'),
   generateMealPosterBtn: document.getElementById('generateMealPosterBtn'),
   lanHint: document.getElementById('lanHint'),
+  forceUpdateBtn: document.getElementById('forceUpdateBtn'),
   openSettingsBtn: document.getElementById('openSettingsBtn'),
   apiStatusText: document.getElementById('apiStatusText'),
   settingsModal: document.getElementById('settingsModal'),
@@ -1593,9 +1594,31 @@ els.clearHistoryBtn.addEventListener('click', () => {
   renderHistory();
 });
 
+// 底部「更新版本」：清缓存 + 卸载旧 Service Worker + 强制拉取公网最新版
+if (els.forceUpdateBtn) {
+  els.forceUpdateBtn.addEventListener('click', async () => {
+    els.forceUpdateBtn.textContent = '正在更新...';
+    els.forceUpdateBtn.disabled = true;
+    try {
+      if ('serviceWorker' in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map((r) => r.unregister()));
+      }
+      if ('caches' in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((k) => caches.delete(k)));
+      }
+    } catch {
+      // 忽略清理异常，继续强制刷新
+    }
+    const cleanUrl = `${window.location.origin}${window.location.pathname}?t=${Date.now()}`;
+    window.location.replace(cleanUrl);
+  });
+}
+
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js?v=12').catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=13').catch(() => {});
   });
 }
 
