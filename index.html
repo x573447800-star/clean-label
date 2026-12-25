@@ -394,7 +394,12 @@
 
         <div class="modal-actions">
           <button type="submit" class="primary-cta compact-cta">保存设置</button>
-          <button type="button" class="text-action danger-text" id="clearKeyBtn">清除本地 Key</button>
+          <div class="modal-sub-actions">
+            <button type="button" class="text-action" id="testApiBtn">测试接口连通性</button>
+            <span class="sep" aria-hidden="true">/</span>
+            <button type="button" class="text-action danger-text" id="clearKeyBtn">清除本地 Key</button>
+          </div>
+          <div class="status-banner" id="settingsTestBanner" hidden role="status" aria-live="polite"></div>
         </div>
       </form>
     </div>

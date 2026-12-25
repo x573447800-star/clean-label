@@ -1,4 +1,4 @@
-// 清配料 · 前后端共享视觉大模型协议客户端与文本营养提取器（零密钥、支持浏览器 CORS 直连）
+// 清配料 · 前后端共享视觉大模型协议客户端与文本营养提取器（零密钥、支持 iOS Safari 断链重试与中文诊断）
 
 export const PROVIDER_PRESETS = {
   siliconflow: {
@@ -6,8 +6,8 @@ export const PROVIDER_PRESETS = {
     name: '硅基流动 SiliconFlow（国内 4G/5G 直连 · 注册送额度）',
     protocol: 'openai',
     baseUrl: 'https://api.siliconflow.cn/v1',
-    defaultModel: 'Qwen/Qwen2.5-VL-72B-Instruct',
-    signupHint: '国内手机号注册 siliconflow.cn 即可领免费体验额度，超市 4G/5G 免梯子直连。'
+    defaultModel: 'Qwen/Qwen2.5-VL-7B-Instruct',
+    signupHint: '国内手机号注册 siliconflow.cn 领免费额度；若免费账户可用 72B 也可手动改为 Qwen/Qwen2.5-VL-72B-Instruct。'
   },
   dashscope: {
     id: 'dashscope',
@@ -19,11 +19,11 @@ export const PROVIDER_PRESETS = {
   },
   gemini: {
     id: 'gemini',
-    name: 'Google Gemini（海外免费层额度高）',
+    name: 'Google Gemini（海外免费层额度高 · 需代理）',
     protocol: 'gemini',
     baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
     defaultModel: 'gemini-2.5-flash',
-    signupHint: '前往 aistudio.google.com 免费生成 Key，识图速度快、结构化极稳。'
+    signupHint: '前往 aistudio.google.com 免费生成 Key；国内手机流量使用需开启代理。'
   },
   openai: {
     id: 'openai',
@@ -113,13 +113,136 @@ export function parseNutritionFromText(rawText = '') {
   };
 }
 
+function sanitizeApiKey(rawKey) {
+  const cleaned = String(rawKey || '').replace(/[\r\n\t\s]+/g, '').trim();
+  if (!cleaned) {
+    throw new Error('请先点右上角「配置识图 Key」填入对应服务商的 API Key。');
+  }
+  if (/[^\x21-\x7E]/.test(cleaned)) {
+    throw new Error('API Key 中包含中文或非法不可见字符，请重新复制纯英文数字 Key。');
+  }
+  return cleaned;
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function formatNetworkError(err, endpoint, providerId) {
+  const raw = String(err?.message || '');
+  let host = endpoint;
+  try {
+    host = new URL(endpoint).host;
+  } catch {
+    // 保留原字符串
+  }
+
+  if (err?.name === 'AbortError') {
+    return `请求 ${host} 超时（超过 45 秒未返回）。建议改用更轻快的视觉模型（如 Qwen/Qwen2.5-VL-7B-Instruct 或 qwen-vl-plus）后重试。`;
+  }
+
+  if (/load failed|failed to fetch|networkerror|fetch failed/i.test(raw)) {
+    if (providerId === 'gemini' || providerId === 'openai') {
+      return `手机未能连接到海外接口（${host}）。国内手机流量直连容易被阻断，请开启代理，或在右上角「模型设置」切到国内直连的「硅基流动」或「阿里云百炼」。`;
+    }
+    return `手机请求 ${host} 时网络中断（${raw}）。常见原因：① 刚从相机切回时网络瞬断（再点一次即可）；② 微信内置浏览器拦截外链（请点右上角选“在 Safari/默认浏览器中打开”）；③ 接口地址填写有误。可点右上角「模型设置 → 测试接口连通性」一键排查。`;
+  }
+
+  return raw || '调用视觉接口失败，请稍后重试';
+}
+
+async function fetchWithRetry(endpoint, init, { providerId, timeoutMs = 45000, retries = 1 } = {}) {
+  let lastErr;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+    try {
+      const response = await fetch(endpoint, {
+        ...init,
+        mode: 'cors',
+        credentials: 'omit',
+        signal: controller ? controller.signal : undefined
+      });
+      if (timer) clearTimeout(timer);
+      return response;
+    } catch (err) {
+      if (timer) clearTimeout(timer);
+      lastErr = err;
+      const isTransient = err?.name !== 'AbortError' && /load failed|failed to fetch|networkerror|fetch failed/i.test(String(err?.message || ''));
+      if (attempt < retries && isTransient) {
+        // 专治 iOS 相机切回 Safari 瞬间网络栈未恢复导致的首包 Load failed
+        await sleep(900);
+        continue;
+      }
+      throw new Error(formatNetworkError(err, endpoint, providerId));
+    }
+  }
+  throw new Error(formatNetworkError(lastErr, endpoint, providerId));
+}
+
+/**
+ * 轻量连通性测试（仅发送极小纯文本探针，1-2 秒验证网络、Key 与模型名是否正常）
+ */
+export async function testVisionConnection({ providerId, apiKey, baseUrl, model }) {
+  const cleanKey = sanitizeApiKey(apiKey);
+  const preset = PROVIDER_PRESETS[providerId] || PROVIDER_PRESETS.siliconflow;
+  const finalBaseUrl = (baseUrl || preset.baseUrl).replace(/\/+$/, '');
+  const finalModel = (model || preset.defaultModel).trim();
+  const started = Date.now();
+
+  if (preset.protocol === 'gemini') {
+    const endpoint = `${finalBaseUrl}/models/${encodeURIComponent(finalModel)}:generateContent?key=${encodeURIComponent(cleanKey)}`;
+    const res = await fetchWithRetry(
+      endpoint,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts: [{ text: '回复 OK' }] }],
+          generationConfig: { maxOutputTokens: 8 }
+        })
+      },
+      { providerId, timeoutMs: 15000, retries: 0 }
+    );
+    if (!res.ok) {
+      const txt = await res.text().catch(() => '');
+      throw new Error(`接口返回 HTTP ${res.status}：${txt.slice(0, 140)}`);
+    }
+    return { ok: true, ms: Date.now() - started, model: finalModel };
+  }
+
+  const endpoint = `${finalBaseUrl}/chat/completions`;
+  const res = await fetchWithRetry(
+    endpoint,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${cleanKey}`
+      },
+      body: JSON.stringify({
+        model: finalModel,
+        max_tokens: 8,
+        messages: [{ role: 'user', content: '回复OK' }]
+      })
+    },
+    { providerId, timeoutMs: 15000, retries: 0 }
+  );
+  if (!res.ok) {
+    const txt = await res.text().catch(() => '');
+    throw new Error(`接口返回 HTTP ${res.status}：${txt.slice(0, 140)}`);
+  }
+  return { ok: true, ms: Date.now() - started, model: finalModel };
+}
+
 /**
  * 统一视觉模型调用函数（同时支持 Node 后端代理与浏览器 CORS 直连）
  */
 export async function callVisionModel({ imageDataUrl, providerId, apiKey, baseUrl, model, prompt = VISION_EXTRACTION_PROMPT }) {
+  const cleanKey = sanitizeApiKey(apiKey);
   const preset = PROVIDER_PRESETS[providerId] || PROVIDER_PRESETS.siliconflow;
   const finalBaseUrl = (baseUrl || preset.baseUrl).replace(/\/+$/, '');
-  const finalModel = model || preset.defaultModel;
+  const finalModel = (model || preset.defaultModel).trim();
 
   const dataMatch = String(imageDataUrl || '').match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
   if (!dataMatch) {
@@ -129,26 +252,30 @@ export async function callVisionModel({ imageDataUrl, providerId, apiKey, baseUr
   const base64Data = dataMatch[2];
 
   if (preset.protocol === 'gemini') {
-    const endpoint = `${finalBaseUrl}/models/${encodeURIComponent(finalModel)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-    const response = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [
-          {
-            role: 'user',
-            parts: [
-              { text: prompt },
-              { inlineData: { mimeType, data: base64Data } }
-            ]
+    const endpoint = `${finalBaseUrl}/models/${encodeURIComponent(finalModel)}:generateContent?key=${encodeURIComponent(cleanKey)}`;
+    const response = await fetchWithRetry(
+      endpoint,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [
+            {
+              role: 'user',
+              parts: [
+                { text: prompt },
+                { inlineData: { mimeType, data: base64Data } }
+              ]
+            }
+          ],
+          generationConfig: {
+            temperature: 0.1,
+            responseMimeType: 'application/json'
           }
-        ],
-        generationConfig: {
-          temperature: 0.1,
-          responseMimeType: 'application/json'
-        }
-      })
-    });
+        })
+      },
+      { providerId, timeoutMs: 45000, retries: 1 }
+    );
 
     if (!response.ok) {
       const errText = await response.text().catch(() => '');
@@ -161,26 +288,30 @@ export async function callVisionModel({ imageDataUrl, providerId, apiKey, baseUr
 
   // OpenAI 兼容多模态协议（硅基流动 / 通义千问 VL / 豆包 / OpenAI）
   const endpoint = `${finalBaseUrl}/chat/completions`;
-  const response = await fetch(endpoint, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${apiKey}`
+  const response = await fetchWithRetry(
+    endpoint,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${cleanKey}`
+      },
+      body: JSON.stringify({
+        model: finalModel,
+        temperature: 0.1,
+        messages: [
+          {
+            role: 'user',
+            content: [
+              { type: 'text', text: prompt },
+              { type: 'image_url', image_url: { url: imageDataUrl } }
+            ]
+          }
+        ]
+      })
     },
-    body: JSON.stringify({
-      model: finalModel,
-      temperature: 0.1,
-      messages: [
-        {
-          role: 'user',
-          content: [
-            { type: 'text', text: prompt },
-            { type: 'image_url', image_url: { url: imageDataUrl } }
-          ]
-        }
-      ]
-    })
-  });
+    { providerId, timeoutMs: 45000, retries: 1 }
+  );
 
   if (!response.ok) {
     const errText = await response.text().catch(() => '');

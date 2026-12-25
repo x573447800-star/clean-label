@@ -6,7 +6,8 @@ import {
   VISION_EXTRACTION_PROMPT,
   MEAL_VISION_PROMPT,
   parseNutritionFromText,
-  callVisionModel
+  callVisionModel,
+  testVisionConnection
 } from './shared/vision-client.mjs';
 
 const STORAGE_KEY_SETTINGS = 'clean_label_api_settings_v1';
@@ -175,6 +176,8 @@ const els = {
   apiKeyInput: document.getElementById('apiKeyInput'),
   modelInput: document.getElementById('modelInput'),
   baseUrlInput: document.getElementById('baseUrlInput'),
+  testApiBtn: document.getElementById('testApiBtn'),
+  settingsTestBanner: document.getElementById('settingsTestBanner'),
   clearKeyBtn: document.getElementById('clearKeyBtn'),
   posterModal: document.getElementById('posterModal'),
   posterModalTitle: document.getElementById('posterModalTitle'),
@@ -734,44 +737,65 @@ function renderMealReport(report, imageDataUrl = '', shouldScroll = true) {
 }
 
 // ============================================================
-// 图片压缩与双模式拍照请求
+// 图片压缩与双模式拍照请求（低内存解码 + iOS 相机切回网络缓冲）
 // ============================================================
 async function compressImageFile(file) {
-  const dataUrl = await new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(new Error('读取图片失败'));
-    reader.readAsDataURL(file);
-  });
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = () => reject(new Error('图片格式无法解码，请改用普通照片或截图重试'));
+      image.src = objectUrl;
+    });
 
-  const img = await new Promise((resolve, reject) => {
-    const image = new Image();
-    image.onload = () => resolve(image);
-    image.onerror = () => reject(new Error('图片解码失败'));
-    image.src = dataUrl;
-  });
+    const maxSide = 1024;
+    let { width, height } = img;
+    if (width > maxSide || height > maxSide) {
+      const ratio = Math.min(maxSide / width, maxSide / height);
+      width = Math.max(1, Math.round(width * ratio));
+      height = Math.max(1, Math.round(height * ratio));
+    }
 
-  const maxSide = 1280;
-  let { width, height } = img;
-  if (width > maxSide || height > maxSide) {
-    const ratio = Math.min(maxSide / width, maxSide / height);
-    width = Math.round(width * ratio);
-    height = Math.round(height * ratio);
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(img, 0, 0, width, height);
+    return canvas.toDataURL('image/jpeg', 0.76);
+  } finally {
+    URL.revokeObjectURL(objectUrl);
   }
+}
 
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext('2d');
-  ctx.drawImage(img, 0, 0, width, height);
-  return canvas.toDataURL('image/jpeg', 0.82);
+// 专治 iOS 相机拍完切回 Safari 瞬间网络栈未恢复导致首包 Load failed
+async function waitForPageActive() {
+  if (document.visibilityState !== 'visible') {
+    await new Promise((resolve) => {
+      const onVis = () => {
+        if (document.visibilityState === 'visible') {
+          document.removeEventListener('visibilitychange', onVis);
+          resolve();
+        }
+      };
+      document.addEventListener('visibilitychange', onVis);
+      setTimeout(() => {
+        document.removeEventListener('visibilitychange', onVis);
+        resolve();
+      }, 1200);
+    });
+  }
+  await new Promise((resolve) => setTimeout(resolve, 350));
 }
 
 async function handleSnackImagePicked(file) {
   if (!file) return;
-  showBanner(els.statusBanner, '正在压缩照片并识别配料表与营养成分表...');
+  showBanner(els.statusBanner, '正在压缩照片并准备识别配料表与营养成分表...');
   try {
     const compressedUrl = await compressImageFile(file);
+    await waitForPageActive();
+    const kb = Math.round((compressedUrl.length * 3) / 4 / 1024);
+    showBanner(els.statusBanner, `照片已压缩至 ${kb} KB，正在呼叫视觉大模型分析...`);
 
     // 通道 1：本地 Node 服务在线时走本地代理
     if (state.hasLocalBackend) {
@@ -856,9 +880,12 @@ async function handleSnackImagePicked(file) {
 
 async function handleMealImagePicked(file) {
   if (!file) return;
-  showBanner(els.mealStatusBanner, '正在压缩餐食照片并逐菜拆解热量、蛋白质与碳水...');
+  showBanner(els.mealStatusBanner, '正在压缩餐食照片并准备逐菜拆解...');
   try {
     const compressedUrl = await compressImageFile(file);
+    await waitForPageActive();
+    const kb = Math.round((compressedUrl.length * 3) / 4 / 1024);
+    showBanner(els.mealStatusBanner, `照片已压缩至 ${kb} KB，正在呼叫视觉大模型拆菜算热量...`);
 
     if (state.hasLocalBackend) {
       const headers = { 'Content-Type': 'application/json' };
@@ -1312,6 +1339,14 @@ async function initConfig() {
   populateProviderSelect('siliconflow');
   updateApiStatusUi();
 
+  // 仅在本地或局域网 IP 下探测 Node 代理后端，公网静态站跳过探测以消除 404 日志
+  const host = window.location.hostname;
+  const isLocalHost = host === 'localhost' || host === '127.0.0.1' || /^\d{1,3}(\.\d{1,3}){3}$/.test(host);
+  if (!isLocalHost) {
+    state.hasLocalBackend = false;
+    return;
+  }
+
   try {
     const res = await fetch('./api/config');
     const contentType = res.headers.get('content-type') || '';
@@ -1542,9 +1577,25 @@ els.settingsForm.addEventListener('submit', (e) => {
   showBanner(state.activeTab === 'meal' ? els.mealStatusBanner : els.statusBanner, msg);
 });
 
+els.testApiBtn.addEventListener('click', async () => {
+  showBanner(els.settingsTestBanner, '正在测试接口连通性与 Key 有效性...');
+  try {
+    const res = await testVisionConnection({
+      providerId: els.providerSelect.value,
+      apiKey: els.apiKeyInput.value,
+      baseUrl: els.baseUrlInput.value,
+      model: els.modelInput.value
+    });
+    showBanner(els.settingsTestBanner, `连接成功！模型 ${res.model} 响应正常（${res.ms}ms），点上方「保存设置」即可开拍。`);
+  } catch (err) {
+    showBanner(els.settingsTestBanner, err?.message || '连接测试失败', true);
+  }
+});
+
 els.clearKeyBtn.addEventListener('click', () => {
   els.apiKeyInput.value = '';
   saveSettings({ ...state.settings, apiKey: '' });
+  showBanner(els.settingsTestBanner, '已清除当前浏览器本地保存的 API Key。');
   showBanner(els.statusBanner, '已清除当前浏览器本地保存的 API Key。');
 });
 
