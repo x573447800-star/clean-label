@@ -181,12 +181,12 @@ async function fetchWithRetry(endpoint, init, { providerId, timeoutMs = 45000, r
 }
 
 /**
- * 当 Gemini 指定模型返回 404（已下线或对新用户关闭）时，实时查询该 Key 真正可用的最新 Flash 模型
+ * 当 Gemini 指定模型返回 404/429 时，实时查询该 Key 真正可用的多模态候选模型列表（按优先级排序）
  */
-async function discoverAvailableGeminiModel({ baseUrl, apiKey, excludeModel = '' }) {
+async function discoverAvailableGeminiModels({ baseUrl, apiKey, excludeModel = '' }) {
   const listUrl = `${baseUrl}/models?key=${encodeURIComponent(apiKey)}`;
   const res = await fetchWithRetry(listUrl, { method: 'GET' }, { providerId: 'gemini', timeoutMs: 12000, retries: 0 });
-  if (!res.ok) return null;
+  if (!res.ok) return [];
   const data = await res.json().catch(() => null);
   const models = Array.isArray(data?.models) ? data.models : [];
 
@@ -202,30 +202,27 @@ async function discoverAvailableGeminiModel({ baseUrl, apiKey, excludeModel = ''
     })
     .map((m) => String(m.name || '').replace(/^models\//, ''));
 
-  if (!candidates.length) return null;
-
-  // 评分排序：优先最新版 flash（非 2.0/1.5 旧版），其次 pro
   const scoreModel = (id) => {
     let s = 0;
     if (/flash/i.test(id)) s += 50;
-    if (/flash-lite/i.test(id)) s += 5;
+    if (/flash-lite/i.test(id)) s += 10;
     if (/gemini-4/i.test(id)) s += 60;
     else if (/gemini-3\.8/i.test(id)) s += 55;
     else if (/gemini-3\.5/i.test(id)) s += 50;
     else if (/gemini-3/i.test(id)) s += 45;
     else if (/gemini-2\.5/i.test(id)) s += 30;
     else if (/gemini-2\.0/i.test(id)) s += 15;
-    if (/exp|thinking/i.test(id)) s -= 12;
+    if (/exp|thinking/i.test(id)) s -= 15;
     if (/latest/i.test(id)) s += 8;
     return s;
   };
 
   candidates.sort((a, b) => scoreModel(b) - scoreModel(a));
-  return candidates[0];
+  return candidates.slice(0, 6);
 }
 
 /**
- * 轻量连通性测试（仅发送极小纯文本探针，1-2 秒验证网络、Key 与模型名是否正常；Gemini 404 时自动发现最新可用模型）
+ * 轻量连通性测试（Gemini 遇 404/429 时依次探针最多 6 个官方可用模型，找到第一个真正 200 OK 的自动锁定）
  */
 export async function testVisionConnection({ providerId, apiKey, baseUrl, model }) {
   const cleanKey = sanitizeApiKey(apiKey);
@@ -253,22 +250,27 @@ export async function testVisionConnection({ providerId, apiKey, baseUrl, model 
 
     let res = await runProbe(finalModel);
     let autoSwitched = false;
-    if (res.status === 404) {
-      const discovered = await discoverAvailableGeminiModel({
+    if (res.status === 404 || res.status === 429) {
+      const candidates = await discoverAvailableGeminiModels({
         baseUrl: finalBaseUrl,
         apiKey: cleanKey,
         excludeModel: finalModel
       });
-      if (discovered) {
-        finalModel = discovered;
-        autoSwitched = true;
-        res = await runProbe(finalModel);
+      for (const cand of candidates) {
+        const tryRes = await runProbe(cand);
+        if (tryRes.ok) {
+          finalModel = cand;
+          autoSwitched = true;
+          res = tryRes;
+          break;
+        }
+        res = tryRes;
       }
     }
 
     if (!res.ok) {
       const txt = await res.text().catch(() => '');
-      throw new Error(`接口返回 HTTP ${res.status}：${txt.slice(0, 160)}`);
+      throw new Error(`接口返回 HTTP ${res.status}（模型 ${finalModel}）：${txt.slice(0, 160)}`);
     }
     return { ok: true, ms: Date.now() - started, model: finalModel, autoSwitched };
   }
@@ -343,15 +345,20 @@ export async function callVisionModel({ imageDataUrl, providerId, apiKey, baseUr
     };
 
     let response = await runGemini(activeModel);
-    if (response.status === 404) {
-      const discovered = await discoverAvailableGeminiModel({
+    if (response.status === 404 || response.status === 429) {
+      const candidates = await discoverAvailableGeminiModels({
         baseUrl: finalBaseUrl,
         apiKey: cleanKey,
         excludeModel: activeModel
       });
-      if (discovered) {
-        activeModel = discovered;
-        response = await runGemini(activeModel);
+      for (const cand of candidates) {
+        const tryRes = await runGemini(cand);
+        if (tryRes.ok) {
+          activeModel = cand;
+          response = tryRes;
+          break;
+        }
+        response = tryRes;
       }
     }
 
