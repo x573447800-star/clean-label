@@ -1,5 +1,5 @@
 // 识食 Service Worker v11：清理旧暗黑缓存，网络直出确保年轻轻奢浅色新版即时生效
-const CACHE_NAME = 'shishi-pwa-v13';
+const CACHE_NAME = 'shishi-pwa-v14';
 
 self.addEventListener('install', () => {
   self.skipWaiting();
