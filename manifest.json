@@ -1,0 +1,20 @@
+{
+  "name": "清配料 · 零食避雷与正餐热量镜",
+  "short_name": "清配料",
+  "description": "买零食拍配料表抓套路，吃正餐拍一盘算大卡与三大营养素，自带今日三餐累计与避雷海报。",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F6F7F5",
+  "theme_color": "#F6F7F5",
+  "lang": "zh-CN",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
