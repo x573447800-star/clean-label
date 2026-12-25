@@ -1,6 +1,6 @@
 // 识食 · 年轻女性轻奢清爽版双模式 PWA 控制器（默认轻控糖 + 1500 大卡目标 + 小红书奶油杂志风海报）
-import { PROFILES, evaluateSnack } from './shared/gb2760-engine.mjs?v=11';
-import { OIL_LEVELS, PORTION_RATIOS, parseMealFromText, evaluateMeal } from './shared/meal-engine.mjs?v=11';
+import { PROFILES, evaluateSnack } from './shared/gb2760-engine.mjs?v=12';
+import { OIL_LEVELS, PORTION_RATIOS, parseMealFromText, evaluateMeal } from './shared/meal-engine.mjs?v=12';
 import {
   PROVIDER_PRESETS,
   VISION_EXTRACTION_PROMPT,
@@ -8,7 +8,7 @@ import {
   parseNutritionFromText,
   callVisionModel,
   testVisionConnection
-} from './shared/vision-client.mjs?v=11';
+} from './shared/vision-client.mjs?v=12';
 
 const STORAGE_KEY_SETTINGS = 'clean_label_api_settings_v1';
 const STORAGE_KEY_HISTORY = 'clean_label_scan_history_v1';
@@ -1595,7 +1595,7 @@ els.clearHistoryBtn.addEventListener('click', () => {
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js?v=11').catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=12').catch(() => {});
   });
 }
 
