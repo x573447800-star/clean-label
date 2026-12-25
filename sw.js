@@ -1,5 +1,5 @@
-// 识食 Service Worker v11：清理旧暗黑缓存，网络直出确保年轻轻奢浅色新版即时生效
-const CACHE_NAME = 'shishi-pwa-v15';
+// 识食 Service Worker v16：清理旧缓存，确保方案 05 抹茶拿铁撞色版即时生效
+const CACHE_NAME = 'shishi-pwa-v16';
 
 self.addEventListener('install', () => {
   self.skipWaiting();
@@ -12,5 +12,5 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', () => {
-  // 直接放行网络请求，确保迭代即时生效
+  // 直接放行实时网络请求
 });

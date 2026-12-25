@@ -1,6 +1,6 @@
-// 识食 · 年轻女性轻奢清爽版双模式 PWA 控制器（默认轻控糖 + 1500 大卡目标 + 小红书奶油杂志风海报）
-import { PROFILES, evaluateSnack } from './shared/gb2760-engine.mjs?v=15';
-import { OIL_LEVELS, PORTION_RATIOS, parseMealFromText, evaluateMeal } from './shared/meal-engine.mjs?v=15';
+// 识食 · 方案 05 抹茶拿铁撞色风双模式 PWA 控制器
+import { PROFILES, evaluateSnack } from './shared/gb2760-engine.mjs?v=16';
+import { OIL_LEVELS, PORTION_RATIOS, parseMealFromText, evaluateMeal } from './shared/meal-engine.mjs?v=16';
 import {
   PROVIDER_PRESETS,
   VISION_EXTRACTION_PROMPT,
@@ -8,14 +8,13 @@ import {
   parseNutritionFromText,
   callVisionModel,
   testVisionConnection
-} from './shared/vision-client.mjs?v=15';
+} from './shared/vision-client.mjs?v=16';
 
 const STORAGE_KEY_SETTINGS = 'clean_label_api_settings_v1';
 const STORAGE_KEY_HISTORY = 'clean_label_scan_history_v1';
 const STORAGE_KEY_DAILY = 'clean_label_daily_meals_v1';
 
-const RING_CIRC_88 = 226.2;   // 2 * PI * 36
-const RING_CIRC_116 = 301.59; // 2 * PI * 48
+const RING_CIRC_88 = 226.2; // 2 * PI * 36
 
 // 面向年轻女性的清爽口吻人群映射（底层 100% 复用严谨的 5 档国标算法）
 const PROFILE_UI_ORDER = ['diet', 'general', 'child', 'pregnant', 'low_sodium'];
@@ -101,6 +100,7 @@ const els = {
   panelSnack: document.getElementById('panelSnack'),
   panelMeal: document.getElementById('panelMeal'),
   profileGroup: document.getElementById('profileGroup'),
+  activeProfileBadge: document.getElementById('activeProfileBadge'),
   profileFocusText: document.getElementById('profileFocusText'),
   cameraInput: document.getElementById('cameraInput'),
   galleryInput: document.getElementById('galleryInput'),
@@ -133,11 +133,11 @@ const els = {
   historySection: document.getElementById('historySection'),
   historyList: document.getElementById('historyList'),
   clearHistoryBtn: document.getElementById('clearHistoryBtn'),
-  // 今日轻控卡仪表盘
+  // 今日轻控卡仪表盘（方案 05 抹茶悬浮卡）
   dailyBudgetRing: document.getElementById('dailyBudgetRing'),
-  dailyBudgetRemainingNum: document.getElementById('dailyBudgetRemainingNum'),
-  dailyBudgetRemainingLabel: document.getElementById('dailyBudgetRemainingLabel'),
-  dailyBudgetEatenLine: document.getElementById('dailyBudgetEatenLine'),
+  dailyBudgetEatenNum: document.getElementById('dailyBudgetEatenNum'),
+  dailyBudgetRemainingText: document.getElementById('dailyBudgetRemainingText'),
+  dailyBudgetPct: document.getElementById('dailyBudgetPct'),
   dailyProteinVal: document.getElementById('dailyProteinVal'),
   dailyProteinBar: document.getElementById('dailyProteinBar'),
   dailyCarbVal: document.getElementById('dailyCarbVal'),
@@ -301,6 +301,9 @@ function renderProfiles() {
     els.profileGroup.appendChild(btn);
   }
   const activeCopy = PROFILE_UI_COPY[state.profileId] || PROFILE_UI_COPY.diet;
+  if (els.activeProfileBadge) {
+    els.activeProfileBadge.textContent = `${activeCopy.label}模式`;
+  }
   els.profileFocusText.textContent = activeCopy.focus;
 }
 
@@ -481,21 +484,23 @@ function renderDailyBudget() {
   const totalFat = Number(state.daily.logs.reduce((s, l) => s + (Number(l.fatG) || 0), 0).toFixed(1));
   const totalCarb = Number(state.daily.logs.reduce((s, l) => s + (Number(l.carbG) || 0), 0).toFixed(1));
 
+  els.dailyBudgetEatenNum.textContent = String(totalKcal);
+
   const diff = target - totalKcal;
   if (diff >= 0) {
-    els.dailyBudgetRemainingNum.textContent = String(diff);
-    els.dailyBudgetRemainingNum.classList.remove('is-over');
-    els.dailyBudgetRemainingLabel.textContent = '还能吃大卡';
+    els.dailyBudgetRemainingText.textContent = `目标 ${target} · 还能吃 ${diff} 大卡`;
+    els.dailyBudgetRemainingText.classList.remove('is-over');
+    els.dailyBudgetRing.classList.remove('is-over');
   } else {
-    els.dailyBudgetRemainingNum.textContent = String(Math.abs(diff));
-    els.dailyBudgetRemainingNum.classList.add('is-over');
-    els.dailyBudgetRemainingLabel.textContent = '已超标大卡';
+    els.dailyBudgetRemainingText.textContent = `目标 ${target} · 已超标 ${Math.abs(diff)} 大卡`;
+    els.dailyBudgetRemainingText.classList.add('is-over');
+    els.dailyBudgetRing.classList.add('is-over');
   }
 
-  els.dailyBudgetEatenLine.innerHTML = `已吃 <strong>${totalKcal}</strong> / ${target} 大卡`;
-
   const ratio = Math.min(1, totalKcal / Math.max(1, target));
-  els.dailyBudgetRing.style.strokeDashoffset = String((RING_CIRC_116 * (1 - ratio)).toFixed(2));
+  const pctNum = Math.round((totalKcal / Math.max(1, target)) * 100);
+  els.dailyBudgetPct.textContent = `${pctNum}%`;
+  els.dailyBudgetRing.style.strokeDashoffset = String((RING_CIRC_88 * (1 - ratio)).toFixed(2));
 
   // 女性常见轻控卡日均参考：蛋白 65g / 碳水 170g / 脂肪 50g
   els.dailyProteinVal.textContent = `${totalProtein}g`;
@@ -947,32 +952,27 @@ async function renderSnackPoster(report) {
   const H = 1920;
 
   const palette = {
-    green: { main: '#2D9C66', soft: '#E9F6EF', label: '绿灯 · 安心选' },
+    green: { main: '#527441', soft: '#EEF4E9', label: '绿灯 · 安心选' },
     yellow: { main: '#D9891E', soft: '#FFF6E5', label: '黄灯 · 偶尔吃' },
     red: { main: '#E04B5C', soft: '#FFEFF1', label: '红灯 · 建议避雷' }
-  }[report.grade] || { main: '#2D9C66', soft: '#E9F6EF', label: '成分测评' };
+  }[report.grade] || { main: '#527441', soft: '#EEF4E9', label: '成分测评' };
 
-  // 奶油柔白底 + 顶部嫩绿蜜桃柔晕
-  ctx.fillStyle = '#FAF9F6';
+  // 方案 05 抹茶拿铁撞色海报底：上方浓郁抹茶绿横幅 + 下方奶油拿铁白底
+  ctx.fillStyle = '#F6F7F1';
   ctx.fillRect(0, 0, W, H);
+  const topGrad = ctx.createLinearGradient(0, 0, 0, 380);
+  topGrad.addColorStop(0, '#4E703D');
+  topGrad.addColorStop(1, '#6E9157');
+  ctx.fillStyle = topGrad;
+  ctx.beginPath();
+  ctx.roundRect(0, -40, W, 420, 48);
+  ctx.fill();
 
-  const g1 = ctx.createRadialGradient(180, 0, 20, 180, 0, 620);
-  g1.addColorStop(0, 'rgba(162, 230, 192, 0.35)');
-  g1.addColorStop(1, 'rgba(250, 249, 246, 0)');
-  ctx.fillStyle = g1;
-  ctx.fillRect(0, 0, W, 620);
-
-  const g2 = ctx.createRadialGradient(900, 60, 20, 900, 60, 560);
-  g2.addColorStop(0, 'rgba(255, 214, 186, 0.38)');
-  g2.addColorStop(1, 'rgba(250, 249, 246, 0)');
-  ctx.fillStyle = g2;
-  ctx.fillRect(0, 0, W, 620);
-
-  // 顶部品牌标
-  ctx.fillStyle = '#1F2723';
+  // 顶部纯白品牌标
+  ctx.fillStyle = '#FFFFFF';
   ctx.font = '700 48px "PingFang SC", sans-serif';
   ctx.fillText('识食 · 成分红黑榜实测', 72, 118);
-  ctx.fillStyle = '#68756E';
+  ctx.fillStyle = 'rgba(255,255,255,0.88)';
   ctx.font = '500 31px "PingFang SC", sans-serif';
   ctx.fillText(`${getProfileLabel(state.profileId)}模式  ·  共识别 ${report.ingredientCount} 种成分`, 72, 174);
 
@@ -1135,23 +1135,25 @@ async function renderMealPoster(report) {
   const H = 1920;
 
   const palette = {
-    green: { main: '#2D9C66', soft: '#E9F6EF', label: '轻盈均衡餐' },
+    green: { main: '#527441', soft: '#EEF4E9', label: '轻盈均衡餐' },
     yellow: { main: '#D9891E', soft: '#FFF6E5', label: '注意控油餐' },
     red: { main: '#E04B5C', soft: '#FFEFF1', label: '高热量预警' }
-  }[report.grade] || { main: '#2D9C66', soft: '#E9F6EF', label: '今日饮食记录' };
+  }[report.grade] || { main: '#527441', soft: '#EEF4E9', label: '今日饮食记录' };
 
-  ctx.fillStyle = '#FAF9F6';
+  ctx.fillStyle = '#F6F7F1';
   ctx.fillRect(0, 0, W, H);
-  const g1 = ctx.createRadialGradient(880, 40, 20, 880, 40, 620);
-  g1.addColorStop(0, 'rgba(255, 214, 186, 0.4)');
-  g1.addColorStop(1, 'rgba(250, 249, 246, 0)');
-  ctx.fillStyle = g1;
-  ctx.fillRect(0, 0, W, 620);
+  const topGrad = ctx.createLinearGradient(0, 0, 0, 380);
+  topGrad.addColorStop(0, '#4E703D');
+  topGrad.addColorStop(1, '#6E9157');
+  ctx.fillStyle = topGrad;
+  ctx.beginPath();
+  ctx.roundRect(0, -40, W, 420, 48);
+  ctx.fill();
 
-  ctx.fillStyle = '#1F2723';
+  ctx.fillStyle = '#FFFFFF';
   ctx.font = '700 48px "PingFang SC", sans-serif';
   ctx.fillText('识食 · 今日饮食热量打卡', 72, 118);
-  ctx.fillStyle = '#68756E';
+  ctx.fillStyle = 'rgba(255,255,255,0.88)';
   ctx.font = '500 31px "PingFang SC", sans-serif';
   ctx.fillText(`${report.oilLevel.label}  ·  均衡度 ${report.score} 分  ·  约 ${report.totalGrams}g`, 72, 174);
 
@@ -1618,7 +1620,7 @@ if (els.forceUpdateBtn) {
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js?v=15').catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=16').catch(() => {});
   });
 }
 
