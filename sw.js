@@ -1,5 +1,5 @@
-// 识食 Service Worker v18：清理旧缓存，确保星环快门与体重记录版即时生效
-const CACHE_NAME = 'shishi-pwa-v18';
+// 识食 Service Worker v19：清理旧缓存，确保体重统一 kg 版即时生效
+const CACHE_NAME = 'shishi-pwa-v19';
 
 self.addEventListener('install', () => {
   self.skipWaiting();

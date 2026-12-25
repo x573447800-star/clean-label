@@ -8,10 +8,10 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="识食">
   <title>识食 · 轻糖控配料、热量与体重记录</title>
-  <link rel="manifest" href="./manifest.json?v=18">
-  <link rel="icon" type="image/png" href="./logo.png?v=18">
-  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=18">
-  <link rel="stylesheet" href="./styles.css?v=18">
+  <link rel="manifest" href="./manifest.json?v=19">
+  <link rel="icon" type="image/png" href="./logo.png?v=19">
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=19">
+  <link rel="stylesheet" href="./styles.css?v=19">
 </head>
 <body>
   <div class="app-shell">
@@ -19,7 +19,7 @@
     <header class="matcha-hero-header" id="topbar">
       <div class="header-row">
         <a href="#top" class="brand" aria-label="识食首页">
-          <img class="brand-logo-img" src="./logo.png?v=18" alt="识食 Logo" width="40" height="40">
+          <img class="brand-logo-img" src="./logo.png?v=19" alt="识食 Logo" width="40" height="40">
           <span class="brand-name">识食</span>
         </a>
       </div>
@@ -347,21 +347,17 @@
         <section class="floating-hero-card" aria-labelledby="weightCardTitle">
           <div class="weight-top-row">
             <h2 class="section-title" id="weightCardTitle">我的体重</h2>
-            <div class="unit-switch" role="radiogroup" aria-label="体重单位">
-              <button type="button" class="unit-btn" id="unitJinBtn" role="radio" aria-checked="true">斤</button>
-              <button type="button" class="unit-btn" id="unitKgBtn" role="radio" aria-checked="false">kg</button>
-            </div>
+            <button type="button" class="inline-chip-action weight-goal-btn" id="editWeightGoalBtn">设目标</button>
           </div>
 
           <div class="weight-hero-display">
             <div class="weight-current-col">
               <p class="weight-big-line">
                 <span class="kcal-big-num" id="weightCurrentVal">--.-</span>
-                <span class="kcal-unit" id="weightCurrentUnit">斤</span>
+                <span class="kcal-unit" id="weightCurrentUnit">kg</span>
               </p>
               <p class="summary-sub" id="weightGoalDiffText">记下第一笔，开启轻盈曲线</p>
             </div>
-            <button type="button" class="inline-chip-action weight-goal-btn" id="editWeightGoalBtn">设目标</button>
           </div>
 
           <!-- 轻巧 BMI 状态条（录入身高与体重后展示） -->
@@ -383,8 +379,8 @@
           <form class="target-editor" id="weightGoalForm" hidden>
             <div class="weight-goal-inputs">
               <div class="field-group">
-                <label class="field-label" for="weightTargetInput" id="weightTargetLabel">目标体重（斤）</label>
-                <input id="weightTargetInput" class="text-input" type="number" inputmode="decimal" step="0.1" min="25" max="400" placeholder="例如 98">
+                <label class="field-label" for="weightTargetInput" id="weightTargetLabel">目标体重（kg）</label>
+                <input id="weightTargetInput" class="text-input" type="number" inputmode="decimal" step="0.1" min="25" max="200" placeholder="例如 49">
               </div>
               <div class="field-group">
                 <label class="field-label" for="weightHeightInput">身高（cm，算 BMI）</label>
@@ -402,7 +398,7 @@
               <button type="button" class="weight-tag-btn" role="radio" data-tag="睡前" aria-checked="false">睡前</button>
             </div>
             <div class="weight-input-row">
-              <input id="weightValueInput" class="text-input weight-num-input" type="number" inputmode="decimal" step="0.1" min="25" max="400" placeholder="输入体重，例 104.6">
+              <input id="weightValueInput" class="text-input weight-num-input" type="number" inputmode="decimal" step="0.1" min="25" max="200" placeholder="输入体重（kg），例 52.3">
               <button type="submit" class="matcha-primary-btn compact-btn weight-submit-btn">记一笔</button>
             </div>
           </form>
@@ -450,7 +446,7 @@
     <footer class="app-footer">
       <p>识食 · 成分与热量分析仅供参考</p>
       <p class="version-bar">
-        <span>当前版本 v18</span>
+        <span>当前版本 v19</span>
         <span class="dot-sep" aria-hidden="true">·</span>
         <button type="button" class="subtle-action version-refresh-btn" id="forceUpdateBtn">更新版本</button>
       </p>
@@ -491,7 +487,7 @@
   <dialog class="modal-dialog" id="settingsModal" aria-labelledby="settingsModalTitle">
     <div class="modal-surface">
       <div class="modal-header">
-        <h2 id="settingsModalTitle" class="section-title">识食 · 视觉模型设置（v18）</h2>
+        <h2 id="settingsModalTitle" class="section-title">识食 · 视觉模型设置（v19）</h2>
         <button type="button" class="icon-close" id="closeSettingsBtn" aria-label="关闭设置">关闭</button>
       </div>
 
@@ -552,6 +548,6 @@
   </dialog>
 
   <canvas id="posterCanvas" width="1080" height="1920" hidden></canvas>
-  <script type="module" src="./app.js?v=18"></script>
+  <script type="module" src="./app.js?v=19"></script>
 </body>
 </html>

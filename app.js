@@ -1,6 +1,6 @@
 // 识食 · 方案 05 抹茶拿铁撞色风三模式 PWA 控制器（扫配料 / 拍正餐 / 体重记录）
-import { PROFILES, evaluateSnack } from './shared/gb2760-engine.mjs?v=18';
-import { OIL_LEVELS, PORTION_RATIOS, parseMealFromText, evaluateMeal } from './shared/meal-engine.mjs?v=18';
+import { PROFILES, evaluateSnack } from './shared/gb2760-engine.mjs?v=19';
+import { OIL_LEVELS, PORTION_RATIOS, parseMealFromText, evaluateMeal } from './shared/meal-engine.mjs?v=19';
 import {
   PROVIDER_PRESETS,
   VISION_EXTRACTION_PROMPT,
@@ -8,7 +8,7 @@ import {
   parseNutritionFromText,
   callVisionModel,
   testVisionConnection
-} from './shared/vision-client.mjs?v=18';
+} from './shared/vision-client.mjs?v=19';
 
 const STORAGE_KEY_SETTINGS = 'clean_label_api_settings_v1';
 const STORAGE_KEY_HISTORY = 'clean_label_scan_history_v1';
@@ -101,7 +101,7 @@ function loadWeightData() {
     const parsed = raw ? JSON.parse(raw) : null;
     if (parsed && typeof parsed === 'object') {
       return {
-        unit: parsed.unit === 'kg' ? 'kg' : 'jin',
+        unit: 'kg',
         targetKg: Number(parsed.targetKg) > 0 ? Number(parsed.targetKg) : null,
         heightCm: Number(parsed.heightCm) > 0 ? Number(parsed.heightCm) : null,
         logs: Array.isArray(parsed.logs) ? parsed.logs : []
@@ -110,7 +110,7 @@ function loadWeightData() {
   } catch {
     // 忽略本地存储异常
   }
-  return { unit: 'jin', targetKg: null, heightCm: null, logs: [] };
+  return { unit: 'kg', targetKg: null, heightCm: null, logs: [] };
 }
 
 const state = {
@@ -224,9 +224,7 @@ const els = {
   generateMealPosterBtn: document.getElementById('generateMealPosterBtn'),
   lanHint: document.getElementById('lanHint'),
   forceUpdateBtn: document.getElementById('forceUpdateBtn'),
-  // 体重记录模块元素
-  unitJinBtn: document.getElementById('unitJinBtn'),
-  unitKgBtn: document.getElementById('unitKgBtn'),
+  // 体重记录模块元素（统一 kg）
   weightCurrentVal: document.getElementById('weightCurrentVal'),
   weightCurrentUnit: document.getElementById('weightCurrentUnit'),
   weightGoalDiffText: document.getElementById('weightGoalDiffText'),
@@ -1458,20 +1456,19 @@ async function initConfig() {
 }
 
 // ============================================================
-// 模块 C：体重记录（本地持久化 + 斤/kg 切换 + BMI + SVG 趋势图）
+// 模块 C：体重记录（本地持久化 + 统一 kg + BMI + SVG 趋势图）
 // ============================================================
-function formatWeightVal(kg, unit = state.weight.unit) {
+function formatWeightVal(kg) {
   const num = Number(kg);
   if (!Number.isFinite(num) || num <= 0) return '--.-';
-  const display = unit === 'jin' ? num * 2 : num;
-  return display.toFixed(1);
+  return num.toFixed(1);
 }
 
-function getUnitLabel(unit = state.weight.unit) {
-  return unit === 'jin' ? '斤' : 'kg';
+function getUnitLabel() {
+  return 'kg';
 }
 
-function renderWeightChart(logs, unit, targetKg) {
+function renderWeightChart(logs, targetKg) {
   if (!logs.length) {
     els.weightTrendDelta.textContent = '暂无曲线';
     els.weightTrendDelta.className = 'weight-delta-text';
@@ -1481,21 +1478,20 @@ function renderWeightChart(logs, unit, targetKg) {
 
   // 取最近 10 笔，按时间从旧到新排列
   const recent = [...logs].slice(0, 10).reverse();
-  const values = recent.map((item) => (unit === 'jin' ? item.kg * 2 : item.kg));
-  const targetDisp = targetKg ? (unit === 'jin' ? targetKg * 2 : targetKg) : null;
+  const values = recent.map((item) => Number(item.kg));
+  const targetDisp = targetKg ? Number(targetKg) : null;
 
   if (recent.length >= 2) {
     const delta = values[values.length - 1] - values[0];
     const absText = Math.abs(delta).toFixed(1);
-    const unitTxt = getUnitLabel(unit);
     if (Math.abs(delta) < 0.05) {
       els.weightTrendDelta.textContent = `近 ${recent.length} 次持平`;
       els.weightTrendDelta.className = 'weight-delta-text';
     } else if (delta < 0) {
-      els.weightTrendDelta.textContent = `近 ${recent.length} 次 -${absText} ${unitTxt}`;
+      els.weightTrendDelta.textContent = `近 ${recent.length} 次 -${absText} kg`;
       els.weightTrendDelta.className = 'weight-delta-text is-down';
     } else {
-      els.weightTrendDelta.textContent = `近 ${recent.length} 次 +${absText} ${unitTxt}`;
+      els.weightTrendDelta.textContent = `近 ${recent.length} 次 +${absText} kg`;
       els.weightTrendDelta.className = 'weight-delta-text is-up';
     }
   } else {
@@ -1515,9 +1511,9 @@ function renderWeightChart(logs, unit, targetKg) {
   const allY = targetDisp ? [...values, targetDisp] : [...values];
   let minY = Math.min(...allY);
   let maxY = Math.max(...allY);
-  if (maxY - minY < 1.2) {
-    minY -= 0.8;
-    maxY += 0.8;
+  if (maxY - minY < 1.0) {
+    minY -= 0.6;
+    maxY += 0.6;
   } else {
     const span = maxY - minY;
     minY -= span * 0.16;
@@ -1546,7 +1542,7 @@ function renderWeightChart(logs, unit, targetKg) {
     const ty = Number(toY(targetDisp).toFixed(1));
     targetSvg = `
       <line x1="${padL}" y1="${ty}" x2="${W - padR}" y2="${ty}" stroke="#89a874" stroke-width="1.2" stroke-dasharray="4 4" opacity="0.75"/>
-      <text x="${W - padR}" y="${Math.max(14, ty - 5)}" text-anchor="end" fill="#527441" font-size="10.5" font-weight="600">目标 ${targetDisp.toFixed(1)}</text>
+      <text x="${W - padR}" y="${Math.max(14, ty - 5)}" text-anchor="end" fill="#527441" font-size="10.5" font-weight="600">目标 ${targetDisp.toFixed(1)} kg</text>
     `;
   }
 
@@ -1594,34 +1590,31 @@ function renderWeightChart(logs, unit, targetKg) {
 }
 
 function renderWeightModule() {
-  const { unit, targetKg, heightCm, logs } = state.weight;
-  const unitTxt = getUnitLabel(unit);
+  const { targetKg, heightCm, logs } = state.weight;
 
-  els.unitJinBtn.setAttribute('aria-checked', String(unit === 'jin'));
-  els.unitKgBtn.setAttribute('aria-checked', String(unit === 'kg'));
-  els.weightCurrentUnit.textContent = unitTxt;
-  els.weightTargetLabel.textContent = `目标体重（${unitTxt}）`;
-  els.weightValueInput.placeholder = unit === 'jin' ? '输入体重，例 104.6' : '输入体重，例 52.3';
-  els.weightTargetInput.placeholder = unit === 'jin' ? '例如 98' : '例如 49';
-  els.weightTargetInput.value = targetKg ? formatWeightVal(targetKg, unit) : '';
+  els.weightCurrentUnit.textContent = 'kg';
+  els.weightTargetLabel.textContent = '目标体重（kg）';
+  els.weightValueInput.placeholder = '输入体重（kg），例 52.3';
+  els.weightTargetInput.placeholder = '例如 49';
+  els.weightTargetInput.value = targetKg ? formatWeightVal(targetKg) : '';
   els.weightHeightInput.value = heightCm ? String(heightCm) : '';
 
   const latest = logs[0] || null;
-  els.weightCurrentVal.textContent = latest ? formatWeightVal(latest.kg, unit) : '--.-';
+  els.weightCurrentVal.textContent = latest ? formatWeightVal(latest.kg) : '--.-';
 
   if (!latest) {
     els.weightGoalDiffText.textContent = targetKg
-      ? `目标 ${formatWeightVal(targetKg, unit)} ${unitTxt} · 记下第一笔开启曲线`
+      ? `目标 ${formatWeightVal(targetKg)} kg · 记下第一笔开启曲线`
       : '记下第一笔，开启轻盈曲线';
     els.weightGoalDiffText.classList.remove('is-over');
   } else if (targetKg) {
-    const diffDisp = (latest.kg - targetKg) * (unit === 'jin' ? 2 : 1);
-    if (Math.abs(diffDisp) < 0.08) {
-      els.weightGoalDiffText.textContent = `已达成目标 ${formatWeightVal(targetKg, unit)} ${unitTxt}，继续保持`;
+    const diffDisp = latest.kg - targetKg;
+    if (Math.abs(diffDisp) < 0.05) {
+      els.weightGoalDiffText.textContent = `已达成目标 ${formatWeightVal(targetKg)} kg，继续保持`;
     } else if (diffDisp > 0) {
-      els.weightGoalDiffText.textContent = `目标 ${formatWeightVal(targetKg, unit)} ${unitTxt} · 还差 ${diffDisp.toFixed(1)} ${unitTxt}`;
+      els.weightGoalDiffText.textContent = `目标 ${formatWeightVal(targetKg)} kg · 还差 ${diffDisp.toFixed(1)} kg`;
     } else {
-      els.weightGoalDiffText.textContent = `已低于目标 ${Math.abs(diffDisp).toFixed(1)} ${unitTxt}，注意均衡营养`;
+      els.weightGoalDiffText.textContent = `已低于目标 ${Math.abs(diffDisp).toFixed(1)} kg，注意均衡营养`;
     }
   } else {
     els.weightGoalDiffText.textContent = `最近记录于 ${latest.dateKey.slice(5)} ${latest.timeText} · 点「设目标」可看差距`;
@@ -1635,7 +1628,6 @@ function renderWeightModule() {
     if (bmi < 18.5) label = '偏轻';
     else if (bmi >= 28) label = '偏高';
     else if (bmi >= 24) label = '略偏重';
-    // 映射到 15 ~ 32 区间百分比
     const pct = Math.max(4, Math.min(96, ((bmi - 15) / (32 - 15)) * 100));
     els.bmiStrip.hidden = false;
     els.bmiText.textContent = `BMI ${bmi.toFixed(1)}（身高 ${heightCm}cm）`;
@@ -1651,7 +1643,7 @@ function renderWeightModule() {
   });
 
   // 渲染 SVG 折线图
-  renderWeightChart(logs, unit, targetKg);
+  renderWeightChart(logs, targetKg);
   syncScheme07Chrome();
 
   // 渲染历史记录列表
@@ -1671,22 +1663,22 @@ function renderWeightModule() {
       valRow.className = 'weight-item-val-row';
       const valSpan = document.createElement('span');
       valSpan.className = 'weight-item-val';
-      valSpan.textContent = `${formatWeightVal(entry.kg, unit)} ${unitTxt}`;
+      valSpan.textContent = `${formatWeightVal(entry.kg)} kg`;
       valRow.appendChild(valSpan);
 
       const prev = logs[idx + 1];
       if (prev) {
-        const diff = (entry.kg - prev.kg) * (unit === 'jin' ? 2 : 1);
+        const diff = entry.kg - prev.kg;
         const diffSpan = document.createElement('span');
         diffSpan.className = 'weight-item-diff';
         if (Math.abs(diff) < 0.05) {
           diffSpan.textContent = '持平';
         } else if (diff < 0) {
           diffSpan.classList.add('is-down');
-          diffSpan.textContent = `${diff.toFixed(1)} ${unitTxt}`;
+          diffSpan.textContent = `${diff.toFixed(1)} kg`;
         } else {
           diffSpan.classList.add('is-up');
-          diffSpan.textContent = `+${diff.toFixed(1)} ${unitTxt}`;
+          diffSpan.textContent = `+${diff.toFixed(1)} kg`;
         }
         valRow.appendChild(diffSpan);
       }
@@ -1720,19 +1712,7 @@ els.tabSnack.addEventListener('click', () => switchTab('snack'));
 els.tabMeal.addEventListener('click', () => switchTab('meal'));
 els.tabWeight.addEventListener('click', () => switchTab('weight'));
 
-// 体重记录事件绑定
-els.unitJinBtn.addEventListener('click', () => {
-  state.weight.unit = 'jin';
-  saveWeightData();
-  renderWeightModule();
-});
-
-els.unitKgBtn.addEventListener('click', () => {
-  state.weight.unit = 'kg';
-  saveWeightData();
-  renderWeightModule();
-});
-
+// 体重记录事件绑定（统一 kg）
 els.editWeightGoalBtn.addEventListener('click', () => {
   els.weightGoalForm.hidden = !els.weightGoalForm.hidden;
   if (!els.weightGoalForm.hidden) els.weightTargetInput.focus();
@@ -1740,17 +1720,15 @@ els.editWeightGoalBtn.addEventListener('click', () => {
 
 els.weightGoalForm.addEventListener('submit', (e) => {
   e.preventDefault();
-  const unit = state.weight.unit;
   const rawTarget = Number(els.weightTargetInput.value);
   const rawHeight = Number(els.weightHeightInput.value);
 
   if (els.weightTargetInput.value.trim() !== '') {
-    const targetKg = unit === 'jin' ? rawTarget / 2 : rawTarget;
-    if (!Number.isFinite(targetKg) || targetKg < 25 || targetKg > 200) {
-      showBanner(els.weightStatusBanner, `请输入合理的目标体重（${unit === 'jin' ? '50–400 斤' : '25–200 kg'}）。`, true);
+    if (!Number.isFinite(rawTarget) || rawTarget < 25 || rawTarget > 200) {
+      showBanner(els.weightStatusBanner, '请输入合理的目标体重（25–200 kg）。', true);
       return;
     }
-    state.weight.targetKg = Number(targetKg.toFixed(2));
+    state.weight.targetKg = Number(rawTarget.toFixed(2));
   } else {
     state.weight.targetKg = null;
   }
@@ -1780,11 +1758,9 @@ els.weightTagGroup.querySelectorAll('.weight-tag-btn').forEach((btn) => {
 
 els.weightLogForm.addEventListener('submit', (e) => {
   e.preventDefault();
-  const unit = state.weight.unit;
-  const rawVal = Number(els.weightValueInput.value);
-  const kg = unit === 'jin' ? rawVal / 2 : rawVal;
+  const kg = Number(els.weightValueInput.value);
   if (!Number.isFinite(kg) || kg < 25 || kg > 200) {
-    showBanner(els.weightStatusBanner, `请输入合理的体重数值（${unit === 'jin' ? '50–400 斤' : '25–200 kg'}）。`, true);
+    showBanner(els.weightStatusBanner, '请输入合理的体重数值（25–200 kg）。', true);
     return;
   }
 
@@ -1802,12 +1778,11 @@ els.weightLogForm.addEventListener('submit', (e) => {
   saveWeightData();
   els.weightValueInput.value = '';
 
-  const unitTxt = getUnitLabel(unit);
-  let msg = `已记录 ${formatWeightVal(entry.kg, unit)} ${unitTxt}（${entry.tag}）。`;
+  let msg = `已记录 ${formatWeightVal(entry.kg)} kg（${entry.tag}）。`;
   if (prev) {
-    const diff = (entry.kg - prev.kg) * (unit === 'jin' ? 2 : 1);
-    if (diff < -0.05) msg += ` 比上次轻了 ${Math.abs(diff).toFixed(1)} ${unitTxt}！`;
-    else if (diff > 0.05) msg += ` 比上次多 ${diff.toFixed(1)} ${unitTxt}，放轻松正常波动。`;
+    const diff = entry.kg - prev.kg;
+    if (diff < -0.05) msg += ` 比上次轻了 ${Math.abs(diff).toFixed(1)} kg！`;
+    else if (diff > 0.05) msg += ` 比上次多 ${diff.toFixed(1)} kg，放轻松正常波动。`;
   }
   showBanner(els.weightStatusBanner, msg);
   renderWeightModule();
@@ -2099,7 +2074,7 @@ if (els.forceUpdateBtn) {
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js?v=18').catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=19').catch(() => {});
   });
 }
 
