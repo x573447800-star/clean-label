@@ -1,13 +1,13 @@
 {
-  "name": "清配料 · 零食避雷与正餐热量镜",
-  "short_name": "清配料",
-  "description": "买零食拍配料表抓套路，吃正餐拍一盘算大卡与三大营养素，自带今日三餐累计与避雷海报。",
+  "name": "懂食汇 · AI 零食配料与正餐热量扫描仪",
+  "short_name": "懂食汇",
+  "description": "买零食一拍揪出科技狠活，吃正餐一拍算清大卡与三大营养素，自带今日热量圆环与避雷海报。",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#F6F7F5",
-  "theme_color": "#F6F7F5",
+  "background_color": "#0B0D0C",
+  "theme_color": "#0B0D0C",
   "lang": "zh-CN",
   "icons": [
     {

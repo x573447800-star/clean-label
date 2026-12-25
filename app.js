@@ -1,6 +1,6 @@
-// 清配料 · 手机端双模式 PWA 控制器（扫配料表 + 拍正餐热量 + 今日三餐累计 + 公网直连视觉 API）
-import { PROFILES, DEMO_SAMPLES, evaluateSnack } from './shared/gb2760-engine.mjs?v=6';
-import { OIL_LEVELS, PORTION_RATIOS, MEAL_DEMO_SAMPLES, parseMealFromText, evaluateMeal } from './shared/meal-engine.mjs?v=6';
+// 懂食汇 · 暗黑扫描仪双模式 PWA 控制器（动态 SVG 发光圆环 + 扫配料 + 拍正餐 + 黑曜石 9:16 高定海报）
+import { PROFILES, DEMO_SAMPLES, evaluateSnack } from './shared/gb2760-engine.mjs?v=7';
+import { OIL_LEVELS, PORTION_RATIOS, MEAL_DEMO_SAMPLES, parseMealFromText, evaluateMeal } from './shared/meal-engine.mjs?v=7';
 import {
   PROVIDER_PRESETS,
   VISION_EXTRACTION_PROMPT,
@@ -8,11 +8,14 @@ import {
   parseNutritionFromText,
   callVisionModel,
   testVisionConnection
-} from './shared/vision-client.mjs?v=6';
+} from './shared/vision-client.mjs?v=7';
 
 const STORAGE_KEY_SETTINGS = 'clean_label_api_settings_v1';
 const STORAGE_KEY_HISTORY = 'clean_label_scan_history_v1';
 const STORAGE_KEY_DAILY = 'clean_label_daily_meals_v1';
+
+const RING_CIRC_88 = 226.2;  // 2 * PI * 36
+const RING_CIRC_112 = 289.03; // 2 * PI * 46
 
 function getTodayDateKey() {
   const now = new Date();
@@ -63,18 +66,18 @@ function loadDailyData() {
 }
 
 const state = {
-  activeTab: 'snack', // 'snack' | 'meal'
+  activeTab: 'snack',
   profileId: 'general',
   providers: Object.values(PROVIDER_PRESETS),
   hasLocalBackend: false,
   hasServerKey: false,
   settings: loadSettings(),
-  // 零食配料模式状态
+  // 扫配料状态
   currentSource: null,
   currentReport: null,
   currentImageDataUrl: '',
   history: loadHistory(),
-  // 正餐热量模式状态
+  // 拍正餐状态
   mealOilLevel: 'normal',
   mealPortionRatio: 1,
   currentMealSource: null,
@@ -83,7 +86,6 @@ const state = {
   daily: loadDailyData()
 };
 
-// DOM 引用
 const els = {
   topbar: document.getElementById('topbar'),
   tabSnack: document.getElementById('tabSnack'),
@@ -105,6 +107,7 @@ const els = {
   sampleList: document.getElementById('sampleList'),
   reportSection: document.getElementById('reportSection'),
   reportSheet: document.getElementById('reportSheet'),
+  reportScoreRing: document.getElementById('reportScoreRing'),
   reportProductName: document.getElementById('reportProductName'),
   reportMeta: document.getElementById('reportMeta'),
   reportScore: document.getElementById('reportScore'),
@@ -124,11 +127,17 @@ const els = {
   historySection: document.getElementById('historySection'),
   historyList: document.getElementById('historyList'),
   clearHistoryBtn: document.getElementById('clearHistoryBtn'),
-  // 正餐热量与今日累计 DOM
-  dailyBudgetNumbers: document.getElementById('dailyBudgetNumbers'),
+  // 正餐与今日仪表盘 DOM
+  dailyBudgetRing: document.getElementById('dailyBudgetRing'),
+  dailyBudgetVal: document.getElementById('dailyBudgetVal'),
+  dailyBudgetCap: document.getElementById('dailyBudgetCap'),
   dailyBudgetRemaining: document.getElementById('dailyBudgetRemaining'),
-  dailyBudgetFill: document.getElementById('dailyBudgetFill'),
-  dailyBudgetMacros: document.getElementById('dailyBudgetMacros'),
+  dailyProteinVal: document.getElementById('dailyProteinVal'),
+  dailyProteinBar: document.getElementById('dailyProteinBar'),
+  dailyCarbVal: document.getElementById('dailyCarbVal'),
+  dailyCarbBar: document.getElementById('dailyCarbBar'),
+  dailyFatVal: document.getElementById('dailyFatVal'),
+  dailyFatBar: document.getElementById('dailyFatBar'),
   editTargetBtn: document.getElementById('editTargetBtn'),
   targetEditorForm: document.getElementById('targetEditorForm'),
   dailyTargetInput: document.getElementById('dailyTargetInput'),
@@ -144,6 +153,7 @@ const els = {
   mealSampleList: document.getElementById('mealSampleList'),
   mealReportSection: document.getElementById('mealReportSection'),
   mealReportSheet: document.getElementById('mealReportSheet'),
+  mealScoreRing: document.getElementById('mealScoreRing'),
   mealReportName: document.getElementById('mealReportName'),
   mealReportMeta: document.getElementById('mealReportMeta'),
   mealTotalKcal: document.getElementById('mealTotalKcal'),
@@ -164,7 +174,7 @@ const els = {
   mealTipsList: document.getElementById('mealTipsList'),
   logMealTodayBtn: document.getElementById('logMealTodayBtn'),
   generateMealPosterBtn: document.getElementById('generateMealPosterBtn'),
-  // 全局共享弹层与底部
+  // 弹层与共享 DOM
   lanHint: document.getElementById('lanHint'),
   openSettingsBtn: document.getElementById('openSettingsBtn'),
   apiStatusText: document.getElementById('apiStatusText'),
@@ -192,7 +202,7 @@ function saveSettings(next) {
   try {
     localStorage.setItem(STORAGE_KEY_SETTINGS, JSON.stringify(next));
   } catch {
-    // 忽略隐私模式限制
+    // 忽略存储限制
   }
   updateApiStatusUi();
 }
@@ -202,7 +212,7 @@ function saveDailyData() {
   try {
     localStorage.setItem(STORAGE_KEY_DAILY, JSON.stringify(state.daily));
   } catch {
-    // 忽略隐私模式限制
+    // 忽略存储限制
   }
 }
 
@@ -240,10 +250,9 @@ function showBanner(el, message, isError = false) {
 function updateApiStatusUi() {
   const ready = Boolean(state.settings.apiKey || state.hasServerKey);
   els.openSettingsBtn.classList.toggle('has-key', ready);
-  els.apiStatusText.textContent = ready ? '识图已就绪' : '配置识图 Key';
+  els.apiStatusText.textContent = ready ? '已就绪' : '配置 Key';
 }
 
-// 顶栏双标签切换
 function switchTab(nextTab) {
   state.activeTab = nextTab === 'meal' ? 'meal' : 'snack';
   const isSnack = state.activeTab === 'snack';
@@ -255,7 +264,7 @@ function switchTab(nextTab) {
 }
 
 // ============================================================
-// 模块 A：零食配料表逻辑
+// 模块 A：扫配料表
 // ============================================================
 function renderProfiles() {
   els.profileGroup.innerHTML = '';
@@ -292,9 +301,14 @@ function renderSamples() {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'sample-row';
+    btn.dataset.grade = preview.grade;
     if (state.currentSource && state.currentSource.id === sample.id) {
       btn.classList.add('is-active');
     }
+
+    const badge = document.createElement('div');
+    badge.className = `mini-ring-badge grade-${preview.grade}`;
+    badge.innerHTML = `<span class="mini-ring-val">${preview.score}</span><span class="mini-ring-unit">分</span>`;
 
     const info = document.createElement('div');
     info.className = 'sample-info';
@@ -303,14 +317,10 @@ function renderSamples() {
     title.textContent = sample.name;
     const desc = document.createElement('p');
     desc.className = 'sample-desc';
-    desc.textContent = `${sample.tag} · ${preview.verdict}`;
+    desc.textContent = `${preview.verdict} · ${sample.tag}`;
     info.append(title, desc);
 
-    const scoreEl = document.createElement('span');
-    scoreEl.className = `sample-score-preview grade-${preview.grade}`;
-    scoreEl.textContent = `${preview.score}分`;
-
-    btn.append(info, scoreEl);
+    btn.append(badge, info);
     btn.addEventListener('click', () => {
       showBanner(els.statusBanner, '');
       state.currentSource = sample;
@@ -329,10 +339,14 @@ function renderReport(report, imageDataUrl = '', shouldScroll = true) {
   els.reportSheet.dataset.grade = report.grade;
 
   els.reportProductName.textContent = report.productName;
-  els.reportMeta.textContent = `当前标准：${report.profile.label} · 共识别 ${report.ingredientCount || 0} 种配料`;
+  els.reportMeta.textContent = `${report.profile.label}标准 · 共识别 ${report.ingredientCount || 0} 种配料`;
   els.reportScore.textContent = String(report.score);
   els.reportVerdict.textContent = report.verdict;
   els.reportSummary.textContent = report.aiSummary ? `${report.aiSummary} ${report.summary}` : report.summary;
+
+  // 驱动发光得分圆环进度
+  const pct = Math.max(0.05, Math.min(1, report.score / 100));
+  els.reportScoreRing.style.strokeDashoffset = String((RING_CIRC_88 * (1 - pct)).toFixed(2));
 
   if (imageDataUrl) {
     els.capturedPreviewWrap.hidden = false;
@@ -453,7 +467,12 @@ function renderHistory() {
   for (const item of state.history) {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'history-row';
+    btn.className = 'sample-row history-row';
+    btn.dataset.grade = item.grade;
+
+    const badge = document.createElement('div');
+    badge.className = `mini-ring-badge grade-${item.grade}`;
+    badge.innerHTML = `<span class="mini-ring-val">${item.score}</span><span class="mini-ring-unit">分</span>`;
 
     const info = document.createElement('div');
     info.className = 'sample-info';
@@ -465,11 +484,7 @@ function renderHistory() {
     meta.textContent = `${item.timeText} · ${item.profileLabel}标准`;
     info.append(name, meta);
 
-    const score = document.createElement('span');
-    score.className = `sample-score-preview grade-${item.grade}`;
-    score.textContent = `${item.score}分`;
-
-    btn.append(info, score);
+    btn.append(badge, info);
     btn.addEventListener('click', () => {
       state.currentSource = item.source;
       state.currentImageDataUrl = '';
@@ -481,10 +496,9 @@ function renderHistory() {
 }
 
 // ============================================================
-// 模块 B：拍正餐算热量 + 今日三餐累计条
+// 模块 B：拍正餐热量 + 今日三餐发光圆环仪表盘
 // ============================================================
 function renderDailyBudget() {
-  // 跨天自动归零当日记录
   const today = getTodayDateKey();
   if (state.daily.dateKey !== today) {
     state.daily.dateKey = today;
@@ -498,7 +512,9 @@ function renderDailyBudget() {
   const totalFat = Number(state.daily.logs.reduce((s, l) => s + (Number(l.fatG) || 0), 0).toFixed(1));
   const totalCarb = Number(state.daily.logs.reduce((s, l) => s + (Number(l.carbG) || 0), 0).toFixed(1));
 
-  els.dailyBudgetNumbers.textContent = `${totalKcal} / ${target} 大卡`;
+  els.dailyBudgetVal.textContent = String(totalKcal);
+  els.dailyBudgetCap.textContent = `/ ${target} 大卡`;
+
   const diff = target - totalKcal;
   if (diff >= 0) {
     els.dailyBudgetRemaining.textContent = `还剩 ${diff} 大卡`;
@@ -508,16 +524,17 @@ function renderDailyBudget() {
     els.dailyBudgetRemaining.classList.add('is-over');
   }
 
-  const pct = Math.min(100, Math.round((totalKcal / Math.max(1, target)) * 100));
-  els.dailyBudgetFill.style.width = `${pct}%`;
-  els.dailyBudgetFill.classList.toggle('is-over', totalKcal > target);
-  els.dailyBudgetFill.classList.toggle('is-warn', totalKcal <= target && pct >= 80);
+  // 驱动左侧大圆环
+  const ratio = Math.min(1, totalKcal / Math.max(1, target));
+  els.dailyBudgetRing.style.strokeDashoffset = String((RING_CIRC_112 * (1 - ratio)).toFixed(2));
 
-  els.dailyBudgetMacros.innerHTML = `
-    <div><dt>蛋白质</dt><dd>${totalProtein}g</dd></div>
-    <div><dt>脂肪</dt><dd>${totalFat}g</dd></div>
-    <div><dt>碳水</dt><dd>${totalCarb}g</dd></div>
-  `;
+  // 驱动右侧三条荧光细条（按每日推荐参考：蛋白 75g / 碳水 220g / 脂肪 60g）
+  els.dailyProteinVal.textContent = `${totalProtein}g`;
+  els.dailyCarbVal.textContent = `${totalCarb}g`;
+  els.dailyFatVal.textContent = `${totalFat}g`;
+  els.dailyProteinBar.style.width = `${Math.min(100, Math.round((totalProtein / 75) * 100))}%`;
+  els.dailyCarbBar.style.width = `${Math.min(100, Math.round((totalCarb / 220) * 100))}%`;
+  els.dailyFatBar.style.width = `${Math.min(100, Math.round((totalFat / 60) * 100))}%`;
 
   els.dailyTargetInput.value = String(target);
 
@@ -543,7 +560,7 @@ function renderDailyBudget() {
 
       const delBtn = document.createElement('button');
       delBtn.type = 'button';
-      delBtn.className = 'text-action danger-text';
+      delBtn.className = 'hud-link danger-text';
       delBtn.textContent = '删除';
       delBtn.addEventListener('click', () => {
         state.daily.logs = state.daily.logs.filter((x) => x.id !== log.id);
@@ -569,9 +586,14 @@ function renderMealSamples() {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'sample-row';
+    btn.dataset.grade = preview.grade;
     if (state.currentMealSource && state.currentMealSource.id === sample.id) {
       btn.classList.add('is-active');
     }
+
+    const badge = document.createElement('div');
+    badge.className = `mini-ring-badge grade-${preview.grade}`;
+    badge.innerHTML = `<span class="mini-ring-val">${preview.totalKcal}</span><span class="mini-ring-unit">大卡</span>`;
 
     const info = document.createElement('div');
     info.className = 'sample-info';
@@ -583,11 +605,7 @@ function renderMealSamples() {
     desc.textContent = `${sample.tag} · 蛋白 ${preview.macros.proteinG}g / 碳水 ${preview.macros.carbG}g`;
     info.append(title, desc);
 
-    const kcalEl = document.createElement('span');
-    kcalEl.className = `sample-score-preview grade-${preview.grade}`;
-    kcalEl.textContent = `${preview.totalKcal}大卡`;
-
-    btn.append(info, kcalEl);
+    btn.append(badge, info);
     btn.addEventListener('click', () => {
       showBanner(els.mealStatusBanner, '');
       state.currentMealSource = sample;
@@ -654,6 +672,9 @@ function renderMealReport(report, imageDataUrl = '', shouldScroll = true) {
   els.mealVerdict.textContent = report.verdict;
   els.mealSummary.textContent = report.summary;
 
+  const pct = Math.max(0.08, Math.min(1, report.score / 100));
+  els.mealScoreRing.style.strokeDashoffset = String((RING_CIRC_88 * (1 - pct)).toFixed(2));
+
   if (imageDataUrl) {
     els.mealPreviewWrap.hidden = false;
     els.mealPreviewImg.src = imageDataUrl;
@@ -664,7 +685,6 @@ function renderMealReport(report, imageDataUrl = '', shouldScroll = true) {
 
   renderMealAdjustControls();
 
-  // 三大营养素占比条
   const m = report.macros;
   els.barProtein.style.width = `${m.proteinPct}%`;
   els.barCarb.style.width = `${m.carbPct}%`;
@@ -677,7 +697,6 @@ function renderMealReport(report, imageDataUrl = '', shouldScroll = true) {
   `;
   els.mealBurnNote.textContent = `约等于 ${report.riceBowls} 碗标准米饭，慢跑约 ${report.jogMinutes} 分钟可消耗完本餐热量。`;
 
-  // 逐菜明细
   els.mealDishList.innerHTML = '';
   for (const dish of report.items) {
     const li = document.createElement('li');
@@ -702,7 +721,6 @@ function renderMealReport(report, imageDataUrl = '', shouldScroll = true) {
     els.mealDishList.appendChild(li);
   }
 
-  // 预警项
   els.mealAlertsList.innerHTML = '';
   if (report.alerts && report.alerts.length > 0) {
     els.mealAlertsBlock.hidden = false;
@@ -719,7 +737,6 @@ function renderMealReport(report, imageDataUrl = '', shouldScroll = true) {
     els.mealAlertsBlock.hidden = true;
   }
 
-  // 建议项
   els.mealTipsList.innerHTML = '';
   for (const tip of report.tips || []) {
     const li = document.createElement('li');
@@ -728,7 +745,6 @@ function renderMealReport(report, imageDataUrl = '', shouldScroll = true) {
     els.mealTipsList.appendChild(li);
   }
 
-  // 重置记入按钮文案
   els.logMealTodayBtn.textContent = `记入今日三餐累计（+${report.totalKcal} 大卡）`;
 
   if (shouldScroll) {
@@ -737,7 +753,7 @@ function renderMealReport(report, imageDataUrl = '', shouldScroll = true) {
 }
 
 // ============================================================
-// 图片压缩与双模式拍照请求（低内存解码 + iOS 相机切回网络缓冲）
+// 低内存图片压缩 + iOS 相机切回防断链 + 视觉模型直连/代理双通道
 // ============================================================
 async function compressImageFile(file) {
   const objectUrl = URL.createObjectURL(file);
@@ -768,7 +784,6 @@ async function compressImageFile(file) {
   }
 }
 
-// 专治 iOS 相机拍完切回 Safari 瞬间网络栈未恢复导致首包 Load failed
 async function waitForPageActive() {
   if (document.visibilityState !== 'visible') {
     await new Promise((resolve) => {
@@ -790,18 +805,16 @@ async function waitForPageActive() {
 
 async function handleSnackImagePicked(file) {
   if (!file) return;
-  showBanner(els.statusBanner, '正在压缩照片并准备识别配料表与营养成分表...');
+  showBanner(els.statusBanner, '正在压缩照片并准备扫描配料表与营养成分表...');
   try {
     const compressedUrl = await compressImageFile(file);
     await waitForPageActive();
     const kb = Math.round((compressedUrl.length * 3) / 4 / 1024);
     showBanner(els.statusBanner, `照片已压缩至 ${kb} KB，正在呼叫视觉大模型分析...`);
 
-    // 通道 1：本地 Node 服务在线时走本地代理
     if (state.hasLocalBackend) {
       const headers = { 'Content-Type': 'application/json' };
       if (state.settings.apiKey) headers['X-AI-API-Key'] = state.settings.apiKey;
-
       const res = await fetch('./api/analyze-image', {
         method: 'POST',
         headers,
@@ -814,13 +827,11 @@ async function handleSnackImagePicked(file) {
         })
       });
       const data = await res.json();
-
       if (!res.ok || !data.ok) {
         showBanner(els.statusBanner, data.error || '识图失败，请稍后重试', true);
         if (data.code === 'MISSING_API_KEY') els.settingsModal.showModal();
         return;
       }
-
       showBanner(els.statusBanner, '');
       state.currentSource = data.rawExtracted;
       state.currentImageDataUrl = compressedUrl;
@@ -830,14 +841,9 @@ async function handleSnackImagePicked(file) {
       return;
     }
 
-    // 通道 2：公网静态 PWA 模式，浏览器直连用户所选视觉大模型官方接口
     const apiKey = String(state.settings.apiKey || '').trim();
     if (!apiKey) {
-      showBanner(
-        els.statusBanner,
-        '公网实拍前请先点右上角「配置识图 Key」填入免费 Key（硅基流动/阿里云百炼国内直连），或用下方「粘贴配料表文字」0 元免费测！',
-        true
-      );
+      showBanner(els.statusBanner, '实拍前请先点右上角「配置 Key」填入免费 Key，或用下方「粘贴配料表文字」0 元免费测！', true);
       els.settingsModal.showModal();
       return;
     }
@@ -894,7 +900,6 @@ async function handleMealImagePicked(file) {
     if (state.hasLocalBackend) {
       const headers = { 'Content-Type': 'application/json' };
       if (state.settings.apiKey) headers['X-AI-API-Key'] = state.settings.apiKey;
-
       const res = await fetch('./api/analyze-meal-image', {
         method: 'POST',
         headers,
@@ -907,13 +912,11 @@ async function handleMealImagePicked(file) {
         })
       });
       const data = await res.json();
-
       if (!res.ok || !data.ok) {
         showBanner(els.mealStatusBanner, data.error || '餐食识图失败，请稍后重试', true);
         if (data.code === 'MISSING_API_KEY') els.settingsModal.showModal();
         return;
       }
-
       showBanner(els.mealStatusBanner, '');
       state.currentMealSource = data.rawExtracted;
       state.currentMealImageDataUrl = compressedUrl;
@@ -926,11 +929,7 @@ async function handleMealImagePicked(file) {
 
     const apiKey = String(state.settings.apiKey || '').trim();
     if (!apiKey) {
-      showBanner(
-        els.mealStatusBanner,
-        '公网拍正餐前请先点右上角「配置识图 Key」填入免费 Key（硅基流动/阿里云百炼国内直连），或直接用下方「输入菜名算热量」0 元体验！',
-        true
-      );
+      showBanner(els.mealStatusBanner, '拍正餐前请先点右上角「配置 Key」填入免费 Key，或直接用下方「输入菜名算热量」0 元体验！', true);
       els.settingsModal.showModal();
       return;
     }
@@ -976,7 +975,7 @@ async function handleMealImagePicked(file) {
 }
 
 // ============================================================
-// 9:16 高清海报渲染引擎（零食避雷海报 & 正餐热量打卡海报）
+// 懂食汇 · 黑曜石高定 9:16 避雷海报 & 餐食打卡海报渲染引擎
 // ============================================================
 function wrapCanvasText(ctx, text, maxWidth, maxLines = 3) {
   const chars = Array.from(String(text || ''));
@@ -996,6 +995,33 @@ function wrapCanvasText(ctx, text, maxWidth, maxLines = 3) {
   return lines;
 }
 
+function drawPosterRing(ctx, cx, cy, radius, ratio, color, mainText, subText) {
+  ctx.save();
+  ctx.lineWidth = 16;
+  ctx.strokeStyle = 'rgba(255,255,255,0.1)';
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = color;
+  ctx.lineCap = 'round';
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 18;
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.06, Math.min(1, ratio)));
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = color;
+  ctx.font = '800 66px "SF Pro Display", "PingFang SC", sans-serif';
+  ctx.fillText(mainText, cx, cy + 16);
+  ctx.fillStyle = '#98A69E';
+  ctx.font = '600 26px "PingFang SC", sans-serif';
+  ctx.fillText(subText, cx, cy + 54);
+  ctx.textAlign = 'left';
+}
+
 async function renderSnackPoster(report) {
   const canvas = els.posterCanvas;
   const ctx = canvas.getContext('2d');
@@ -1003,168 +1029,174 @@ async function renderSnackPoster(report) {
   const H = 1920;
 
   const palette = {
-    green: { main: '#15803D', soft: '#ECF9F0', label: '绿灯 · 放心购' },
-    yellow: { main: '#A15C07', soft: '#FEF7E6', label: '黄灯 · 偶尔吃' },
-    red: { main: '#C81E1E', soft: '#FEF0F0', label: '红灯 · 建议避雷' }
-  }[report.grade] || { main: '#0F6B46', soft: '#EBF5F0', label: '配料体检' };
+    green: { main: '#22E58B', soft: 'rgba(34,229,139,0.14)', border: 'rgba(34,229,139,0.4)', label: '绿灯 · 放心购' },
+    yellow: { main: '#F5B041', soft: 'rgba(245,176,65,0.14)', border: 'rgba(245,176,65,0.4)', label: '黄灯 · 偶尔吃' },
+    red: { main: '#FF4D4F', soft: 'rgba(255,77,79,0.15)', border: 'rgba(255,77,79,0.45)', label: '红灯 · 建议避雷' }
+  }[report.grade] || { main: '#22E58B', soft: 'rgba(34,229,139,0.14)', border: 'rgba(34,229,139,0.4)', label: '配料体检' };
 
-  ctx.fillStyle = '#F6F7F5';
+  // 1. 黑曜石底色 + 顶部微光
+  ctx.fillStyle = '#0B0D0C';
   ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = palette.main;
-  ctx.fillRect(0, 0, W, 24);
+  const glow = ctx.createRadialGradient(W / 2, 0, 20, W / 2, 0, 680);
+  glow.addColorStop(0, palette.soft);
+  glow.addColorStop(1, 'rgba(11,13,12,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, W, 680);
 
-  ctx.fillStyle = '#141916';
-  ctx.font = '700 44px "PingFang SC", -apple-system, sans-serif';
-  ctx.fillText('清配料 · 零食避雷实测报告', 72, 114);
-  ctx.fillStyle = '#515C56';
-  ctx.font = '500 32px "PingFang SC", -apple-system, sans-serif';
-  ctx.fillText(`检测标准：${report.profile.label}人群  |  配料总数：${report.ingredientCount} 项`, 72, 168);
+  // 2. 品牌顶栏
+  ctx.fillStyle = '#F4F7F5';
+  ctx.font = '700 48px "PingFang SC", -apple-system, sans-serif';
+  ctx.fillText('懂食汇 · 零食配料避雷报告', 72, 118);
+  ctx.fillStyle = '#98A69E';
+  ctx.font = '500 32px "PingFang SC", sans-serif';
+  ctx.fillText(`检测标准：${report.profile.label}人群  |  配料总数：${report.ingredientCount} 项`, 72, 174);
 
-  const cardX = 64;
-  const cardY = 220;
-  const cardW = W - 128;
+  // 3. 暗黑玻璃主卡片
+  const cardX = 60;
+  const cardY = 224;
+  const cardW = W - 120;
   const cardH = 1490;
-  ctx.fillStyle = '#FFFFFF';
+  ctx.fillStyle = '#141816';
   ctx.beginPath();
-  ctx.roundRect(cardX, cardY, cardW, cardH, 32);
+  ctx.roundRect(cardX, cardY, cardW, cardH, 36);
   ctx.fill();
-  ctx.strokeStyle = '#DFE4DF';
+  ctx.strokeStyle = palette.border;
   ctx.lineWidth = 3;
   ctx.stroke();
 
-  ctx.fillStyle = '#141916';
-  ctx.font = '700 48px "PingFang SC", -apple-system, sans-serif';
-  const titleLines = wrapCanvasText(ctx, report.productName, 600, 2);
-  let y = cardY + 96;
-  for (const l of titleLines) {
+  // 4. 左侧商品标题 + 右侧发光得分圆环
+  ctx.fillStyle = '#F4F7F5';
+  ctx.font = '700 46px "PingFang SC", sans-serif';
+  let y = cardY + 104;
+  for (const l of wrapCanvasText(ctx, report.productName, 580, 2)) {
     ctx.fillText(l, cardX + 54, y);
-    y += 64;
+    y += 62;
   }
-
-  ctx.textAlign = 'right';
   ctx.fillStyle = palette.main;
-  ctx.font = '800 132px "SF Pro Display", "PingFang SC", sans-serif';
-  ctx.fillText(String(report.score), cardX + cardW - 54, cardY + 158);
-  ctx.fillStyle = '#515C56';
-  ctx.font = '600 30px "PingFang SC", sans-serif';
-  ctx.fillText(palette.label, cardX + cardW - 54, cardY + 206);
-  ctx.textAlign = 'left';
+  ctx.font = '700 32px "PingFang SC", sans-serif';
+  ctx.fillText(palette.label, cardX + 54, y + 18);
 
-  const verdictY = cardY + 244;
+  drawPosterRing(ctx, cardX + cardW - 142, cardY + 146, 94, report.score / 100, palette.main, String(report.score), '/ 100 分');
+
+  // 5. 判词条
+  const verdictY = cardY + 276;
   ctx.fillStyle = palette.soft;
   ctx.beginPath();
-  ctx.roundRect(cardX + 48, verdictY, cardW - 96, 156, 20);
+  ctx.roundRect(cardX + 48, verdictY, cardW - 96, 148, 22);
   ctx.fill();
   ctx.fillStyle = palette.main;
-  ctx.font = '700 40px "PingFang SC", sans-serif';
-  ctx.fillText(report.verdict, cardX + 80, verdictY + 62);
-  ctx.fillStyle = '#141916';
-  ctx.font = '500 30px "PingFang SC", sans-serif';
-  wrapCanvasText(ctx, report.summary, cardW - 160, 2).forEach((line, idx) => {
-    ctx.fillText(line, cardX + 80, verdictY + 114 + idx * 42);
+  ctx.font = '700 38px "PingFang SC", sans-serif';
+  ctx.fillText(report.verdict, cardX + 78, verdictY + 58);
+  ctx.fillStyle = '#E2EAE5';
+  ctx.font = '500 29px "PingFang SC", sans-serif';
+  wrapCanvasText(ctx, report.summary, cardW - 156, 2).forEach((line, idx) => {
+    ctx.fillText(line, cardX + 78, verdictY + 108 + idx * 38);
   });
 
-  let cursorY = verdictY + 206;
-  ctx.fillStyle = '#141916';
-  ctx.font = '700 34px "PingFang SC", sans-serif';
+  // 6. 热量换算区
+  let cursorY = verdictY + 196;
+  ctx.fillStyle = '#F4F7F5';
+  ctx.font = '700 33px "PingFang SC", sans-serif';
   ctx.fillText('热量换算与四大营养素（每 100g）', cardX + 54, cursorY);
-  cursorY += 30;
+  cursorY += 28;
 
-  ctx.fillStyle = '#F6F7F5';
+  ctx.fillStyle = 'rgba(255,255,255,0.04)';
   ctx.beginPath();
-  ctx.roundRect(cardX + 48, cursorY, cardW - 96, 152, 20);
+  ctx.roundRect(cardX + 48, cursorY, cardW - 96, 146, 20);
   ctx.fill();
 
   const e = report.energy;
-  ctx.fillStyle = '#141916';
-  ctx.font = '700 32px "PingFang SC", sans-serif';
+  ctx.fillStyle = '#22E58B';
+  ctx.font = '700 31px "PingFang SC", sans-serif';
   const energyLine =
     e.kjPer100 > 0
       ? `一整份(${e.servingSizeG}g) ≈ ${e.totalKcal} 大卡  ≈ ${e.riceBowls} 碗米饭 / 慢跑 ${e.jogMinutes} 分钟`
       : '未录入能量表数据';
-  ctx.fillText(energyLine, cardX + 74, cursorY + 58);
+  ctx.fillText(energyLine, cardX + 74, cursorY + 56);
 
   const fmtM = (v, unit) => (v === null || v === undefined ? '未填' : `${v}${unit}`);
-  ctx.fillStyle = '#4E5953';
-  ctx.font = '600 29px "PingFang SC", sans-serif';
+  ctx.fillStyle = '#B8C4BD';
+  ctx.font = '600 28px "PingFang SC", sans-serif';
   ctx.fillText(
     `蛋白质 ${fmtM(report.macros.proteinG, 'g')}   |   脂肪 ${fmtM(report.macros.fatG, 'g')}   |   碳水 ${fmtM(report.macros.carbG, 'g')}   |   钠 ${fmtM(report.macros.sodiumMg, 'mg')}`,
     cardX + 74,
-    cursorY + 114
+    cursorY + 110
   );
 
+  // 底部安全边界，严防文字重叠
   const swapY = cardY + cardH - 186;
-  const maxContentY = swapY - 64;
+  const maxContentY = swapY - 62;
 
-  cursorY += 206;
+  cursorY += 198;
   if (report.tricks.length > 0) {
-    ctx.fillStyle = '#C81E1E';
-    ctx.font = '700 34px "PingFang SC", sans-serif';
+    ctx.fillStyle = '#FF6B6D';
+    ctx.font = '700 33px "PingFang SC", sans-serif';
     ctx.fillText('揪出的商家文字游戏', cardX + 54, cursorY);
-    cursorY += 42;
+    cursorY += 40;
     for (const trick of report.tricks.slice(0, 2)) {
-      if (cursorY + 116 > maxContentY) break;
-      ctx.fillStyle = '#C81E1E';
-      ctx.fillRect(cardX + 54, cursorY - 24, 8, 86);
-      ctx.font = '700 30px "PingFang SC", sans-serif';
+      if (cursorY + 114 > maxContentY) break;
+      ctx.fillStyle = '#FF4D4F';
+      ctx.fillRect(cardX + 54, cursorY - 22, 7, 84);
+      ctx.fillStyle = '#FF8587';
+      ctx.font = '700 29px "PingFang SC", sans-serif';
       ctx.fillText(trick.title, cardX + 80, cursorY + 4);
-      ctx.fillStyle = '#141916';
-      ctx.font = '400 27px "PingFang SC", sans-serif';
-      wrapCanvasText(ctx, trick.detail, cardW - 150, 2).forEach((l, i) => ctx.fillText(l, cardX + 80, cursorY + 44 + i * 35));
-      cursorY += 122;
+      ctx.fillStyle = '#DDE5E0';
+      ctx.font = '400 26px "PingFang SC", sans-serif';
+      wrapCanvasText(ctx, trick.detail, cardW - 150, 2).forEach((l, i) => ctx.fillText(l, cardX + 80, cursorY + 42 + i * 34));
+      cursorY += 118;
     }
   }
 
-  if (cursorY + 110 <= maxContentY) {
-    ctx.fillStyle = '#141916';
-    ctx.font = '700 34px "PingFang SC", sans-serif';
+  if (cursorY + 108 <= maxContentY) {
+    ctx.fillStyle = '#F4F7F5';
+    ctx.font = '700 33px "PingFang SC", sans-serif';
     ctx.fillText(report.matchedRisks.length ? '重点风险配料清单' : '配料表干净度验证', cardX + 54, cursorY + 10);
-    cursorY += 56;
+    cursorY += 54;
     if (report.matchedRisks.length === 0) {
-      ctx.fillStyle = '#15803D';
-      ctx.font = '600 30px "PingFang SC", sans-serif';
+      ctx.fillStyle = '#22E58B';
+      ctx.font = '600 29px "PingFang SC", sans-serif';
       ctx.fillText('未检出反式脂肪马甲、人工色素、常见化学防腐剂与高危代糖。', cardX + 54, cursorY);
     } else {
       let drawn = 0;
       for (const r of report.matchedRisks) {
-        if (drawn >= 3 || cursorY + 86 > maxContentY) break;
-        ctx.fillStyle = r.severity === 'high' ? '#C81E1E' : '#A15C07';
-        ctx.font = '700 30px "PingFang SC", sans-serif';
+        if (drawn >= 3 || cursorY + 84 > maxContentY) break;
+        ctx.fillStyle = r.severity === 'high' ? '#FF6B6D' : '#F5B041';
+        ctx.font = '700 29px "PingFang SC", sans-serif';
         ctx.fillText(`${r.category}（-${r.penalty}分）`, cardX + 54, cursorY);
-        ctx.fillStyle = '#4E5953';
-        ctx.font = '500 27px "PingFang SC", sans-serif';
+        ctx.fillStyle = '#98A69E';
+        ctx.font = '500 26px "PingFang SC", sans-serif';
         const hitLine = wrapCanvasText(ctx, `命中：${r.hits.join('、')}`, cardW - 120, 1)[0];
-        ctx.fillText(hitLine, cardX + 54, cursorY + 40);
-        cursorY += 94;
+        ctx.fillText(hitLine, cardX + 54, cursorY + 38);
+        cursorY += 90;
         drawn += 1;
       }
       const remaining = report.matchedRisks.length - drawn;
-      if (remaining > 0 && cursorY + 34 <= maxContentY) {
-        ctx.fillStyle = '#515C56';
-        ctx.font = '500 26px "PingFang SC", sans-serif';
+      if (remaining > 0 && cursorY + 32 <= maxContentY) {
+        ctx.fillStyle = '#6C7A73';
+        ctx.font = '500 25px "PingFang SC", sans-serif';
         ctx.fillText(`另有 ${remaining} 项次要风险，详见完整检验报告`, cardX + 54, cursorY + 4);
       }
     }
   }
 
-  ctx.strokeStyle = '#DFE4DF';
+  ctx.strokeStyle = 'rgba(255,255,255,0.1)';
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(cardX + 48, swapY - 28);
-  ctx.lineTo(cardX + cardW - 48, swapY - 28);
+  ctx.moveTo(cardX + 48, swapY - 26);
+  ctx.lineTo(cardX + cardW - 48, swapY - 26);
   ctx.stroke();
 
-  ctx.fillStyle = '#0F6B46';
-  ctx.font = '700 32px "PingFang SC", sans-serif';
+  ctx.fillStyle = '#22E58B';
+  ctx.font = '700 31px "PingFang SC", sans-serif';
   ctx.fillText('更安心的替代方向', cardX + 54, swapY + 18);
-  ctx.fillStyle = '#141916';
-  ctx.font = '500 28px "PingFang SC", sans-serif';
+  ctx.fillStyle = '#E2EAE5';
+  ctx.font = '500 27px "PingFang SC", sans-serif';
   const swapText = (report.swapSuggestions && report.swapSuggestions[0]) || '优先选配料少于 5 行、无冗余添加剂的同类原味款';
-  wrapCanvasText(ctx, swapText, cardW - 110, 2).forEach((l, i) => ctx.fillText(l, cardX + 54, swapY + 66 + i * 40));
+  wrapCanvasText(ctx, swapText, cardW - 110, 2).forEach((l, i) => ctx.fillText(l, cardX + 54, swapY + 64 + i * 38));
 
-  ctx.fillStyle = '#4E5953';
+  ctx.fillStyle = '#98A69E';
   ctx.font = '600 30px "PingFang SC", sans-serif';
-  ctx.fillText('清配料 · 买零食前拍一拍，远离科技狠活', 72, H - 86);
+  ctx.fillText('懂食汇 · 买零食拍配料，远离科技狠活', 72, H - 84);
   return canvas.toDataURL('image/png');
 }
 
@@ -1175,139 +1207,135 @@ async function renderMealPoster(report) {
   const H = 1920;
 
   const palette = {
-    green: { main: '#15803D', soft: '#ECF9F0', label: '均衡绿灯餐' },
-    yellow: { main: '#A15C07', soft: '#FEF7E6', label: '注意控油餐' },
-    red: { main: '#C81E1E', soft: '#FEF0F0', label: '热量预警餐' }
-  }[report.grade] || { main: '#0F6B46', soft: '#EBF5F0', label: '正餐热量记录' };
+    green: { main: '#22E58B', soft: 'rgba(34,229,139,0.14)', border: 'rgba(34,229,139,0.4)', label: '均衡绿灯餐' },
+    yellow: { main: '#F5B041', soft: 'rgba(245,176,65,0.14)', border: 'rgba(245,176,65,0.4)', label: '注意控油餐' },
+    red: { main: '#FF4D4F', soft: 'rgba(255,77,79,0.15)', border: 'rgba(255,77,79,0.45)', label: '热量预警餐' }
+  }[report.grade] || { main: '#22E58B', soft: 'rgba(34,229,139,0.14)', border: 'rgba(34,229,139,0.4)', label: '正餐热量记录' };
 
-  ctx.fillStyle = '#F6F7F5';
+  ctx.fillStyle = '#0B0D0C';
   ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = palette.main;
-  ctx.fillRect(0, 0, W, 24);
+  const glow = ctx.createRadialGradient(W / 2, 0, 20, W / 2, 0, 680);
+  glow.addColorStop(0, palette.soft);
+  glow.addColorStop(1, 'rgba(11,13,12,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, W, 680);
 
-  ctx.fillStyle = '#141916';
-  ctx.font = '700 44px "PingFang SC", -apple-system, sans-serif';
-  ctx.fillText('清配料 · 今日餐食热量打卡', 72, 114);
-  ctx.fillStyle = '#515C56';
-  ctx.font = '500 32px "PingFang SC", -apple-system, sans-serif';
-  ctx.fillText(`烹调油量：${report.oilLevel.label}  |  均衡分：${report.score} 分  |  约 ${report.totalGrams}g`, 72, 168);
+  ctx.fillStyle = '#F4F7F5';
+  ctx.font = '700 48px "PingFang SC", sans-serif';
+  ctx.fillText('懂食汇 · 今日餐食热量打卡', 72, 118);
+  ctx.fillStyle = '#98A69E';
+  ctx.font = '500 32px "PingFang SC", sans-serif';
+  ctx.fillText(`烹调油量：${report.oilLevel.label}  |  均衡分：${report.score} 分  |  约 ${report.totalGrams}g`, 72, 174);
 
-  const cardX = 64;
-  const cardY = 220;
-  const cardW = W - 128;
+  const cardX = 60;
+  const cardY = 224;
+  const cardW = W - 120;
   const cardH = 1490;
-  ctx.fillStyle = '#FFFFFF';
+  ctx.fillStyle = '#141816';
   ctx.beginPath();
-  ctx.roundRect(cardX, cardY, cardW, cardH, 32);
+  ctx.roundRect(cardX, cardY, cardW, cardH, 36);
   ctx.fill();
-  ctx.strokeStyle = '#DFE4DF';
+  ctx.strokeStyle = palette.border;
   ctx.lineWidth = 3;
   ctx.stroke();
 
-  ctx.fillStyle = '#141916';
-  ctx.font = '700 46px "PingFang SC", -apple-system, sans-serif';
-  let y = cardY + 96;
-  for (const l of wrapCanvasText(ctx, report.mealName, 560, 2)) {
+  ctx.fillStyle = '#F4F7F5';
+  ctx.font = '700 44px "PingFang SC", sans-serif';
+  let y = cardY + 104;
+  for (const l of wrapCanvasText(ctx, report.mealName, 540, 2)) {
     ctx.fillText(l, cardX + 54, y);
-    y += 60;
+    y += 58;
   }
-
-  ctx.textAlign = 'right';
   ctx.fillStyle = palette.main;
-  ctx.font = '800 112px "SF Pro Display", "PingFang SC", sans-serif';
-  ctx.fillText(String(report.totalKcal), cardX + cardW - 54, cardY + 150);
-  ctx.fillStyle = '#515C56';
-  ctx.font = '600 30px "PingFang SC", sans-serif';
-  ctx.fillText(`大卡 · ${palette.label}`, cardX + cardW - 54, cardY + 202);
-  ctx.textAlign = 'left';
+  ctx.font = '700 30px "PingFang SC", sans-serif';
+  ctx.fillText(palette.label, cardX + 54, y + 18);
 
-  const verdictY = cardY + 244;
+  drawPosterRing(ctx, cardX + cardW - 142, cardY + 146, 94, report.score / 100, palette.main, String(report.totalKcal), '大卡');
+
+  const verdictY = cardY + 276;
   ctx.fillStyle = palette.soft;
   ctx.beginPath();
-  ctx.roundRect(cardX + 48, verdictY, cardW - 96, 150, 20);
+  ctx.roundRect(cardX + 48, verdictY, cardW - 96, 146, 22);
   ctx.fill();
   ctx.fillStyle = palette.main;
-  ctx.font = '700 38px "PingFang SC", sans-serif';
-  ctx.fillText(report.verdict, cardX + 80, verdictY + 60);
-  ctx.fillStyle = '#141916';
-  ctx.font = '500 30px "PingFang SC", sans-serif';
-  ctx.fillText(`约等于 ${report.riceBowls} 碗标准米饭 · 慢跑约 ${report.jogMinutes} 分钟消耗`, cardX + 80, verdictY + 112);
+  ctx.font = '700 36px "PingFang SC", sans-serif';
+  ctx.fillText(report.verdict, cardX + 78, verdictY + 58);
+  ctx.fillStyle = '#E2EAE5';
+  ctx.font = '500 29px "PingFang SC", sans-serif';
+  ctx.fillText(`约等于 ${report.riceBowls} 碗标准米饭 · 慢跑约 ${report.jogMinutes} 分钟消耗`, cardX + 78, verdictY + 108);
 
-  // 三大宏量营养素占比条
-  let cursorY = verdictY + 208;
+  let cursorY = verdictY + 202;
   const m = report.macros;
-  ctx.fillStyle = '#141916';
-  ctx.font = '700 34px "PingFang SC", sans-serif';
+  ctx.fillStyle = '#F4F7F5';
+  ctx.font = '700 33px "PingFang SC", sans-serif';
   ctx.fillText('三大营养素供能占比', cardX + 54, cursorY);
-  cursorY += 28;
+  cursorY += 26;
 
   const barW = cardW - 108;
-  const barH = 26;
+  const barH = 24;
   const pW = Math.round((barW * m.proteinPct) / 100);
   const cW = Math.round((barW * m.carbPct) / 100);
   const fW = Math.max(0, barW - pW - cW);
-  ctx.fillStyle = '#15803D';
+  ctx.fillStyle = '#22E58B';
   ctx.fillRect(cardX + 54, cursorY, pW, barH);
-  ctx.fillStyle = '#A15C07';
+  ctx.fillStyle = '#F5B041';
   ctx.fillRect(cardX + 54 + pW, cursorY, cW, barH);
-  ctx.fillStyle = '#C81E1E';
+  ctx.fillStyle = '#FF4D4F';
   ctx.fillRect(cardX + 54 + pW + cW, cursorY, fW, barH);
 
-  cursorY += 72;
-  ctx.fillStyle = '#141916';
-  ctx.font = '600 30px "PingFang SC", sans-serif';
+  cursorY += 68;
+  ctx.fillStyle = '#DDE5E0';
+  ctx.font = '600 29px "PingFang SC", sans-serif';
   ctx.fillText(
     `蛋白质 ${m.proteinG}g (${m.proteinPct}%)   |   碳水 ${m.carbG}g (${m.carbPct}%)   |   脂肪 ${m.fatG}g (${m.fatPct}%)`,
     cardX + 54,
     cursorY
   );
 
-  // 逐菜明细（严格动态防重叠）
-  const tipY = cardY + cardH - 196;
-  const maxContentY = tipY - 64;
-  cursorY += 76;
+  const tipY = cardY + cardH - 190;
+  const maxContentY = tipY - 62;
+  cursorY += 72;
 
-  ctx.fillStyle = '#141916';
-  ctx.font = '700 34px "PingFang SC", sans-serif';
+  ctx.fillStyle = '#F4F7F5';
+  ctx.font = '700 33px "PingFang SC", sans-serif';
   ctx.fillText('本餐逐菜热量拆解', cardX + 54, cursorY);
-  cursorY += 54;
+  cursorY += 52;
 
   let drawn = 0;
   for (const dish of report.items) {
-    if (drawn >= 5 || cursorY + 86 > maxContentY) break;
-    ctx.fillStyle = dish.isHiddenOil ? '#C81E1E' : '#141916';
-    ctx.font = '700 30px "PingFang SC", sans-serif';
+    if (drawn >= 5 || cursorY + 84 > maxContentY) break;
+    ctx.fillStyle = dish.isHiddenOil ? '#FF6B6D' : '#F4F7F5';
+    ctx.font = '700 29px "PingFang SC", sans-serif';
     ctx.fillText(`${dish.name}（约 ${dish.grams}g）`, cardX + 54, cursorY);
     ctx.textAlign = 'right';
     ctx.fillText(`${dish.kcal} 大卡`, cardX + cardW - 54, cursorY);
     ctx.textAlign = 'left';
 
-    ctx.fillStyle = '#4E5953';
-    ctx.font = '500 26px "PingFang SC", sans-serif';
-    ctx.fillText(`蛋白 ${dish.proteinG}g · 脂肪 ${dish.fatG}g · 碳水 ${dish.carbG}g`, cardX + 54, cursorY + 38);
-    cursorY += 94;
+    ctx.fillStyle = '#98A69E';
+    ctx.font = '500 25px "PingFang SC", sans-serif';
+    ctx.fillText(`蛋白 ${dish.proteinG}g · 脂肪 ${dish.fatG}g · 碳水 ${dish.carbG}g`, cardX + 54, cursorY + 36);
+    cursorY += 90;
     drawn += 1;
   }
 
-  // 底部补救建议与当日累计
-  ctx.strokeStyle = '#DFE4DF';
+  ctx.strokeStyle = 'rgba(255,255,255,0.1)';
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(cardX + 48, tipY - 28);
-  ctx.lineTo(cardX + cardW - 48, tipY - 28);
+  ctx.moveTo(cardX + 48, tipY - 26);
+  ctx.lineTo(cardX + cardW - 48, tipY - 26);
   ctx.stroke();
 
-  ctx.fillStyle = '#0F6B46';
-  ctx.font = '700 32px "PingFang SC", sans-serif';
-  ctx.fillText('吃法微调与下餐建议', cardX + 54, tipY + 16);
-  ctx.fillStyle = '#141916';
-  ctx.font = '500 28px "PingFang SC", sans-serif';
+  ctx.fillStyle = '#22E58B';
+  ctx.font = '700 31px "PingFang SC", sans-serif';
+  ctx.fillText('吃法微调与下餐建议', cardX + 54, tipY + 18);
+  ctx.fillStyle = '#E2EAE5';
+  ctx.font = '500 27px "PingFang SC", sans-serif';
   const mainTip = (report.tips && report.tips[0]) || '下餐补足绿叶蔬菜与清淡优质蛋白，保持热量平衡。';
-  wrapCanvasText(ctx, mainTip, cardW - 110, 2).forEach((l, i) => ctx.fillText(l, cardX + 54, tipY + 64 + i * 40));
+  wrapCanvasText(ctx, mainTip, cardW - 110, 2).forEach((l, i) => ctx.fillText(l, cardX + 54, tipY + 64 + i * 38));
 
-  ctx.fillStyle = '#4E5953';
+  ctx.fillStyle = '#98A69E';
   ctx.font = '600 30px "PingFang SC", sans-serif';
-  ctx.fillText('清配料 · 零食避雷 × 正餐热量一眼看穿', 72, H - 86);
+  ctx.fillText('懂食汇 · 零食避雷 × 正餐热量扫描仪', 72, H - 84);
   return canvas.toDataURL('image/png');
 }
 
@@ -1343,11 +1371,9 @@ function populateProviderSelect(defaultProviderId = 'siliconflow') {
 }
 
 async function initConfig() {
-  // 先用内置预设立刻渲染，确保纯静态公网模式 0ms 就绪
   populateProviderSelect('siliconflow');
   updateApiStatusUi();
 
-  // 仅在本地或局域网 IP 下探测 Node 代理后端，公网静态站跳过探测以消除 404 日志
   const host = window.location.hostname;
   const isLocalHost = host === 'localhost' || host === '127.0.0.1' || /^\d{1,3}(\.\d{1,3}){3}$/.test(host);
   if (!isLocalHost) {
@@ -1374,21 +1400,17 @@ async function initConfig() {
 
     populateProviderSelect(data.serverProvider || 'siliconflow');
   } catch {
-    // 纯静态公网部署（如 GitHub Pages）自动进入浏览器本地引擎 + 直连视觉 API 模式
     state.hasLocalBackend = false;
   }
 }
 
-// 滚动顶栏
 window.addEventListener('scroll', () => {
   els.topbar.classList.toggle('is-scrolled', window.scrollY > 8);
 }, { passive: true });
 
-// 双标签事件
 els.tabSnack.addEventListener('click', () => switchTab('snack'));
 els.tabMeal.addEventListener('click', () => switchTab('meal'));
 
-// 零食配料事件
 els.cameraInput.addEventListener('change', (e) => handleSnackImagePicked(e.target.files?.[0]));
 els.galleryInput.addEventListener('change', (e) => handleSnackImagePicked(e.target.files?.[0]));
 
@@ -1467,7 +1489,6 @@ els.pastePanel.addEventListener('submit', async (e) => {
   }
 });
 
-// 正餐热量与今日累计事件
 els.editTargetBtn.addEventListener('click', () => {
   els.targetEditorForm.hidden = !els.targetEditorForm.hidden;
   if (!els.targetEditorForm.hidden) els.dailyTargetInput.focus();
@@ -1567,7 +1588,6 @@ els.logMealTodayBtn.addEventListener('click', () => {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 });
 
-// 弹层与海报事件
 els.openSettingsBtn.addEventListener('click', () => els.settingsModal.showModal());
 els.closeSettingsBtn.addEventListener('click', () => els.settingsModal.close());
 els.providerSelect.addEventListener('change', (e) => syncProviderFields(e.target.value, false));
@@ -1581,7 +1601,7 @@ els.settingsForm.addEventListener('submit', (e) => {
     model: els.modelInput.value.trim()
   });
   els.settingsModal.close();
-  const msg = '视觉模型设置已保存到当前浏览器本地，零食拍配料表和拍正餐都可直接识图了。';
+  const msg = '视觉模型设置已保存到当前浏览器本地，扫配料与拍正餐均可直接使用。';
   showBanner(state.activeTab === 'meal' ? els.mealStatusBanner : els.statusBanner, msg);
 });
 
@@ -1602,7 +1622,7 @@ els.testApiBtn.addEventListener('click', async () => {
         baseUrl: els.baseUrlInput.value.trim(),
         model: res.model
       });
-      showBanner(els.settingsTestBanner, `连接成功！旧模型已下线，已自动切换并保存为你账号可用的最新模型 ${res.model}（${res.ms}ms），现在可直接去拍照了。`);
+      showBanner(els.settingsTestBanner, `连接成功！已自动切换并保存为你账号可用的最新模型 ${res.model}（${res.ms}ms），现在可直接去拍照了。`);
     } else {
       showBanner(els.settingsTestBanner, `连接成功！模型 ${res.model} 响应正常（${res.ms}ms），点上方「保存设置」即可开拍。`);
     }
@@ -1621,20 +1641,20 @@ els.clearKeyBtn.addEventListener('click', () => {
 els.generatePosterBtn.addEventListener('click', async () => {
   if (!state.currentReport) return;
   const pngUrl = await renderSnackPoster(state.currentReport);
-  els.posterModalTitle.textContent = '避雷测评海报';
+  els.posterModalTitle.textContent = '懂食汇 · 避雷测评海报';
   els.posterPreviewImg.src = pngUrl;
   els.downloadPosterLink.href = pngUrl;
-  els.downloadPosterLink.download = `清配料-${state.currentReport.productName.slice(0, 12)}.png`;
+  els.downloadPosterLink.download = `懂食汇-${state.currentReport.productName.slice(0, 12)}.png`;
   els.posterModal.showModal();
 });
 
 els.generateMealPosterBtn.addEventListener('click', async () => {
   if (!state.currentMealReport) return;
   const pngUrl = await renderMealPoster(state.currentMealReport);
-  els.posterModalTitle.textContent = '餐食热量打卡海报';
+  els.posterModalTitle.textContent = '懂食汇 · 餐食热量打卡海报';
   els.posterPreviewImg.src = pngUrl;
   els.downloadPosterLink.href = pngUrl;
-  els.downloadPosterLink.download = `清配料-餐食-${state.currentMealReport.mealName.slice(0, 10)}.png`;
+  els.downloadPosterLink.download = `懂食汇-餐食-${state.currentMealReport.mealName.slice(0, 10)}.png`;
   els.posterModal.showModal();
 });
 
@@ -1646,14 +1666,12 @@ els.clearHistoryBtn.addEventListener('click', () => {
   renderHistory();
 });
 
-// 注册 Service Worker（相对路径，兼容本地与 GitHub Pages 子目录）
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=7').catch(() => {});
   });
 }
 
-// 启动初始化
 renderProfiles();
 renderSamples();
 renderHistory();

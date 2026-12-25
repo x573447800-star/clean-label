@@ -3,133 +3,156 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="theme-color" content="#F6F7F5">
+  <meta name="theme-color" content="#0B0D0C">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="清配料">
-  <title>清配料 · 零食配料避雷与正餐热量镜</title>
-  <link rel="manifest" href="./manifest.json?v=6">
-  <link rel="icon" type="image/svg+xml" href="./icon.svg">
-  <link rel="stylesheet" href="./styles.css?v=6">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="懂食汇">
+  <title>懂食汇 · AI 配料避雷与正餐热量扫描仪</title>
+  <link rel="manifest" href="./manifest.json?v=7">
+  <link rel="icon" type="image/svg+xml" href="./icon.svg?v=7">
+  <link rel="stylesheet" href="./styles.css?v=7">
 </head>
 <body>
+  <div class="ambient-glow" aria-hidden="true"></div>
+
   <div class="app-shell">
+    <!-- 顶部极简扫描仪顶栏 -->
     <header class="topbar" id="topbar">
       <div class="topbar-inner">
-        <a href="#top" class="brand" aria-label="清配料首页">
-          <span class="brand-mark" aria-hidden="true"></span>
-          <span class="brand-name">清配料</span>
+        <a href="#top" class="brand" aria-label="懂食汇首页">
+          <svg class="brand-svg" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+            <path d="M6 12V8.5C6 7.12 7.12 6 8.5 6H12" stroke="#22E58B" stroke-width="2.6" stroke-linecap="round"/>
+            <path d="M24 6H27.5C28.88 6 30 7.12 30 8.5V12" stroke="#22E58B" stroke-width="2.6" stroke-linecap="round"/>
+            <path d="M6 24V27.5C6 28.88 7.12 30 8.5 30H12" stroke="#22E58B" stroke-width="2.6" stroke-linecap="round"/>
+            <path d="M30 24V27.5C30 28.88 28.88 30 27.5 30H24" stroke="#22E58B" stroke-width="2.6" stroke-linecap="round"/>
+            <circle cx="18" cy="18" r="5" stroke="#22E58B" stroke-width="2.2"/>
+            <circle cx="18" cy="18" r="1.8" fill="#22E58B"/>
+          </svg>
+          <span class="brand-name">懂食汇</span>
         </a>
-        <button type="button" class="settings-trigger" id="openSettingsBtn">
-          <span id="apiStatusText">配置识图 Key</span>
+
+        <button type="button" class="settings-icon-btn" id="openSettingsBtn" aria-label="视觉大模型设置">
+          <span class="status-led" id="apiStatusLed" aria-hidden="true"></span>
+          <span id="apiStatusText">配置 Key</span>
+          <svg class="gear-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
+          </svg>
         </button>
       </div>
-      <!-- 主模式双标签切换 -->
-      <nav class="mode-tabs-wrap" aria-label="功能切换">
-        <div class="mode-tabs" role="tablist">
-          <button type="button" class="mode-tab" role="tab" id="tabSnack" aria-selected="true" aria-controls="panelSnack">
-            扫配料表
-          </button>
-          <button type="button" class="mode-tab" role="tab" id="tabMeal" aria-selected="false" aria-controls="panelMeal">
-            拍正餐热量
-          </button>
-        </div>
-      </nav>
     </header>
 
     <main id="top" class="main-content">
       <!-- ================= 标签页 1：扫配料表 ================= -->
       <div id="panelSnack" class="tab-panel" role="tabpanel" aria-labelledby="tabSnack">
-        <section class="scanner-stage" aria-labelledby="scannerTitle">
-          <h1 id="scannerTitle" class="page-title">买零食前拍一拍，3 秒揪出科技狠活</h1>
-          <p class="page-subtitle">自动换算千焦大卡、抓包商家文字游戏，按目标人群给出红绿灯结论。</p>
+        <!-- 光学取景扫描框 HUD -->
+        <section class="hud-scanner-card" aria-labelledby="snackHudTitle">
+          <div class="hud-viewfinder">
+            <div class="hud-ruler" aria-hidden="true"></div>
+            <span class="hud-corner tl" aria-hidden="true"></span>
+            <span class="hud-corner tr" aria-hidden="true"></span>
+            <span class="hud-corner bl" aria-hidden="true"></span>
+            <span class="hud-corner br" aria-hidden="true"></span>
+            <div class="hud-scan-line" aria-hidden="true"></div>
 
-          <!-- 人群避雷模式分段控制器 -->
-          <div class="profile-block">
-            <div class="profile-head">
-              <span class="field-label">按谁的标准查</span>
-              <span class="profile-focus" id="profileFocusText">关注反式脂肪、高糖高钠与冗余添加剂</span>
+            <!-- 视觉预览层（模拟暗光标签网格背景） -->
+            <div class="hud-grid-bg" aria-hidden="true">
+              <div class="hud-ghost-sheet">
+                <div class="ghost-row w-60"></div>
+                <div class="ghost-row w-90"></div>
+                <div class="ghost-row w-80"></div>
+                <div class="ghost-row w-70"></div>
+                <div class="ghost-row w-50"></div>
+              </div>
             </div>
-            <div class="segmented-control" role="radiogroup" aria-label="目标人群标准" id="profileGroup"></div>
-          </div>
 
-          <!-- 主拍工作区 -->
-          <div class="capture-surface">
-            <div class="capture-primary-row">
-              <label class="primary-cta" for="cameraInput" id="cameraCta">
-                <svg class="cta-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                  <path d="M4 7h3l2-2h6l2 2h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z"/>
-                  <circle cx="12" cy="13.5" r="3.5"/>
-                </svg>
-                <span>拍零食配料表与营养表</span>
+            <div class="hud-center-content">
+              <h1 id="snackHudTitle" class="hud-title">对准配料表与营养表</h1>
+              <p class="hud-sub">3 秒换算大卡，揪出伪 0 蔗糖与科技狠活</p>
+
+              <label class="shutter-trigger" for="cameraInput" id="cameraCta">
+                <span class="shutter-ring">
+                  <svg class="shutter-crosshair" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+                    <circle cx="18" cy="18" r="10" stroke="currentColor" stroke-width="2"/>
+                    <circle cx="18" cy="18" r="3.2" fill="currentColor"/>
+                    <path d="M18 3V8M18 28V33M3 18H8M28 18H33" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                  </svg>
+                </span>
+                <span class="shutter-label">立即扫描</span>
               </label>
+
               <input id="cameraInput" class="sr-only" type="file" accept="image/*" capture="environment">
               <input id="galleryInput" class="sr-only" type="file" accept="image/*">
             </div>
-
-            <div class="capture-secondary-links">
-              <label for="galleryInput" class="text-action">从相册选图</label>
-              <span class="sep" aria-hidden="true">/</span>
-              <button type="button" class="text-action" id="toggleTextModeBtn" aria-expanded="false">
-                无 Key 免费测：粘贴配料表文字
-              </button>
-            </div>
-
-            <!-- 无 Key 免费粘贴配料表抽屉 -->
-            <form class="paste-panel" id="pastePanel" hidden>
-              <div class="field-group">
-                <label class="field-label" for="pasteProductName">零食名称（选填）</label>
-                <input id="pasteProductName" class="text-input" type="text" placeholder="例如：某品牌燕麦脆片 / 酸奶溶豆">
-              </div>
-              <div class="field-group">
-                <label class="field-label" for="pasteFrontClaim">包装正面宣传语（选填，用来抓文字游戏）</label>
-                <input id="pasteFrontClaim" class="text-input" type="text" placeholder="例如：0蔗糖、0反式脂肪、儿童高钙">
-              </div>
-              <div class="field-group">
-                <label class="field-label" for="pasteIngredients">配料表文字（相册长按识别复制后直接粘这里）</label>
-                <textarea id="pasteIngredients" class="text-area" rows="3" placeholder="例如：小麦粉、白砂糖、植脂末、麦芽糊精、柠檬黄、脱氢乙酸钠..."></textarea>
-              </div>
-              <div class="field-group">
-                <label class="field-label" for="pasteNutrition">营养成分表文字（选填，自动提取千焦与钠）</label>
-                <input id="pasteNutrition" class="text-input" type="text" placeholder="例如：能量 2100千焦 蛋白质 6克 脂肪 22克 碳水化合物 64克 钠 520毫克">
-              </div>
-              <div class="paste-actions">
-                <button type="submit" class="primary-cta compact-cta">立即用国标规则分析</button>
-              </div>
-            </form>
-
-            <!-- 加载与错误提示条 -->
-            <div class="status-banner" id="statusBanner" hidden role="status" aria-live="polite"></div>
           </div>
+
+          <div class="hud-footer-actions">
+            <label for="galleryInput" class="hud-link">相册选图</label>
+            <span class="hud-sep" aria-hidden="true">/</span>
+            <button type="button" class="hud-link" id="toggleTextModeBtn" aria-expanded="false">
+              无 Key 免费测：粘贴配料表文字
+            </button>
+          </div>
+
+          <!-- 无 Key 免费粘贴配料表抽屉 -->
+          <form class="paste-panel" id="pastePanel" hidden>
+            <div class="field-group">
+              <label class="field-label" for="pasteProductName">零食名称（选填）</label>
+              <input id="pasteProductName" class="text-input" type="text" placeholder="例如：某品牌燕麦脆片 / 酸奶溶豆">
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="pasteFrontClaim">包装正面宣传语（选填，用来抓文字游戏）</label>
+              <input id="pasteFrontClaim" class="text-input" type="text" placeholder="例如：0蔗糖、0反式脂肪、儿童高钙">
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="pasteIngredients">配料表文字（相册长按复制后直接粘贴）</label>
+              <textarea id="pasteIngredients" class="text-area" rows="3" placeholder="例如：小麦粉、白砂糖、植脂末、麦芽糊精、柠檬黄、脱氢乙酸钠..."></textarea>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="pasteNutrition">营养成分表文字（选填，自动提取千焦与钠）</label>
+              <input id="pasteNutrition" class="text-input" type="text" placeholder="例如：能量 2100千焦 蛋白质 6克 脂肪 22克 碳水化合物 64克 钠 520毫克">
+            </div>
+            <div class="paste-actions">
+              <button type="submit" class="primary-cta compact-cta">立即用国标规则分析</button>
+            </div>
+          </form>
+
+          <div class="status-banner" id="statusBanner" hidden role="status" aria-live="polite"></div>
         </section>
 
-        <!-- 超市真实样张一键试测 -->
-        <section class="samples-section" aria-labelledby="samplesTitle">
-          <div class="section-head">
-            <h2 id="samplesTitle" class="section-title">先点一个超市常见样张体验</h2>
-            <p class="section-note">零成本秒测，支持随时切换上方人群看分数变化。</p>
+        <!-- 人群避雷标准分段条 -->
+        <section class="glass-card compact-card" aria-label="目标人群标准">
+          <div class="profile-head">
+            <span class="field-label">按谁的标准查</span>
+            <span class="profile-focus" id="profileFocusText">关注反式脂肪、高糖高钠与冗余添加剂</span>
           </div>
-          <div class="sample-list" id="sampleList"></div>
+          <div class="segmented-control" role="radiogroup" aria-label="目标人群标准" id="profileGroup"></div>
         </section>
 
         <!-- 检测结果检验单 -->
         <section class="report-section" id="reportSection" hidden aria-labelledby="reportProductName">
           <div class="report-sheet" id="reportSheet" data-grade="green">
-            <div class="report-header">
+            <div class="report-hero-row">
+              <!-- 发光得分圆环 -->
+              <div class="score-ring-box" aria-label="综合健康评分">
+                <svg class="ring-svg" viewBox="0 0 88 88" aria-hidden="true">
+                  <circle class="ring-bg" cx="44" cy="44" r="36"/>
+                  <circle class="ring-progress" id="reportScoreRing" cx="44" cy="44" r="36" stroke-dasharray="226.2" stroke-dashoffset="0"/>
+                </svg>
+                <div class="ring-center">
+                  <span class="ring-num" id="reportScore">0</span>
+                  <span class="ring-unit">分</span>
+                </div>
+              </div>
+
               <div class="report-title-col">
                 <h2 id="reportProductName" class="report-product"></h2>
+                <p class="verdict-pill" id="reportVerdict"></p>
                 <p class="report-meta" id="reportMeta"></p>
-              </div>
-              <div class="score-block" aria-label="综合健康评分">
-                <span class="score-number" id="reportScore">0</span>
-                <span class="score-unit">/ 100</span>
               </div>
             </div>
 
-            <div class="verdict-strip" id="verdictStrip">
-              <p class="verdict-title" id="reportVerdict"></p>
-              <p class="verdict-desc" id="reportSummary"></p>
-            </div>
+            <p class="verdict-desc" id="reportSummary"></p>
 
             <div class="captured-preview" id="capturedPreviewWrap" hidden>
               <img id="capturedPreviewImg" alt="拍摄的零食配料表照片">
@@ -169,38 +192,73 @@
           </div>
         </section>
 
+        <!-- 超市真实样张一键试测 -->
+        <section class="samples-section" aria-labelledby="samplesTitle">
+          <div class="section-head">
+            <h2 id="samplesTitle" class="section-title">超市高频样张一键体验</h2>
+            <p class="section-note">点击即看完整检验单，切换上方人群实时重算分数。</p>
+          </div>
+          <div class="verdict-card-list" id="sampleList"></div>
+        </section>
+
         <!-- 最近扫描记录 -->
         <section class="history-section" id="historySection" hidden aria-labelledby="historyTitle">
           <div class="section-head history-head">
             <h2 id="historyTitle" class="section-title">最近检查记录</h2>
-            <button type="button" class="text-action" id="clearHistoryBtn">清空</button>
+            <button type="button" class="hud-link" id="clearHistoryBtn">清空</button>
           </div>
-          <div class="history-list" id="historyList"></div>
+          <div class="verdict-card-list" id="historyList"></div>
         </section>
       </div>
 
       <!-- ================= 标签页 2：拍正餐热量 ================= -->
       <div id="panelMeal" class="tab-panel" role="tabpanel" aria-labelledby="tabMeal" hidden>
-        <!-- 今日三餐热量累计条 -->
-        <section class="daily-budget-card" aria-labelledby="dailyBudgetTitle">
-          <div class="budget-top">
-            <div>
-              <h2 id="dailyBudgetTitle" class="budget-title">今日三餐热量累计</h2>
-              <p class="budget-numbers" id="dailyBudgetNumbers">0 / 1800 大卡</p>
-            </div>
-            <div class="budget-right">
-              <p class="budget-remaining" id="dailyBudgetRemaining">还剩 1800 大卡</p>
-              <button type="button" class="text-action" id="editTargetBtn">改目标</button>
+        <!-- 今日三餐热量发光仪表盘（1:1 还原方案 2 发光圆环 + 三色宏量细条） -->
+        <section class="glass-card budget-deck" aria-labelledby="dailyBudgetTitle">
+          <div class="budget-deck-head">
+            <h2 id="dailyBudgetTitle" class="field-label">今日三餐热量仪表盘</h2>
+            <div class="budget-head-right">
+              <span class="budget-remaining" id="dailyBudgetRemaining">还剩 1800 大卡</span>
+              <button type="button" class="hud-link" id="editTargetBtn">改目标</button>
             </div>
           </div>
-          <div class="budget-track" aria-hidden="true">
-            <div class="budget-fill" id="dailyBudgetFill" style="width: 0%"></div>
+
+          <div class="budget-deck-body">
+            <!-- 左侧发光热量大圆环 -->
+            <div class="calorie-ring-box">
+              <svg class="ring-svg" viewBox="0 0 112 112" aria-hidden="true">
+                <defs>
+                  <linearGradient id="calRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#22E58B"/>
+                    <stop offset="65%" stop-color="#F5B041"/>
+                    <stop offset="100%" stop-color="#FF4D4F"/>
+                  </linearGradient>
+                </defs>
+                <circle class="ring-bg" cx="56" cy="56" r="46"/>
+                <circle class="ring-progress cal-ring-arc" id="dailyBudgetRing" cx="56" cy="56" r="46" stroke="url(#calRingGrad)" stroke-dasharray="289.03" stroke-dashoffset="289.03"/>
+              </svg>
+              <div class="ring-center">
+                <span class="cal-ring-num" id="dailyBudgetVal">0</span>
+                <span class="cal-ring-sub" id="dailyBudgetCap">/ 1800 大卡</span>
+              </div>
+            </div>
+
+            <!-- 右侧三大营养素发光进度条 -->
+            <div class="macro-bars-stack" id="dailyMacroBars">
+              <div class="macro-bar-row">
+                <div class="macro-bar-label"><span>蛋白质</span><strong id="dailyProteinVal">0g</strong></div>
+                <div class="glow-track"><div class="glow-fill fill-green" id="dailyProteinBar" style="width: 0%"></div></div>
+              </div>
+              <div class="macro-bar-row">
+                <div class="macro-bar-label"><span>碳水</span><strong id="dailyCarbVal">0g</strong></div>
+                <div class="glow-track"><div class="glow-fill fill-amber" id="dailyCarbBar" style="width: 0%"></div></div>
+              </div>
+              <div class="macro-bar-row">
+                <div class="macro-bar-label"><span>脂肪</span><strong id="dailyFatVal">0g</strong></div>
+                <div class="glow-track"><div class="glow-fill fill-red" id="dailyFatBar" style="width: 0%"></div></div>
+              </div>
+            </div>
           </div>
-          <dl class="budget-macros" id="dailyBudgetMacros">
-            <div><dt>蛋白质</dt><dd>0g</dd></div>
-            <div><dt>脂肪</dt><dd>0g</dd></div>
-            <div><dt>碳水</dt><dd>0g</dd></div>
-          </dl>
 
           <!-- 内联修改每日热量目标 -->
           <form class="target-editor" id="targetEditorForm" hidden>
@@ -218,79 +276,85 @@
 
           <!-- 今日已记餐次折叠明细 -->
           <details class="today-logs-details" id="todayLogsDetails" hidden>
-            <summary id="todayLogsSummary">已记录 0 顿，点击展开或删除</summary>
+            <summary id="todayLogsSummary">今日已记录 0 顿，点击展开查看或删除</summary>
             <ul class="today-logs-list" id="todayLogsList"></ul>
           </details>
         </section>
 
-        <!-- 正餐拍照工作台 -->
-        <section class="scanner-stage" aria-labelledby="mealStageTitle">
-          <h1 id="mealStageTitle" class="page-title">饭前拍一盘，看清隐形油脂与大卡</h1>
-          <p class="page-subtitle">逐菜拆解热量、蛋白质与碳水，支持按中餐油量与吃掉份量实时校准。</p>
+        <!-- 正餐光学扫描框 HUD -->
+        <section class="hud-scanner-card compact-hud" aria-labelledby="mealStageTitle">
+          <div class="hud-viewfinder compact-viewfinder">
+            <div class="hud-ruler" aria-hidden="true"></div>
+            <span class="hud-corner tl" aria-hidden="true"></span>
+            <span class="hud-corner tr" aria-hidden="true"></span>
+            <span class="hud-corner bl" aria-hidden="true"></span>
+            <span class="hud-corner br" aria-hidden="true"></span>
+            <div class="hud-scan-line" aria-hidden="true"></div>
 
-          <div class="capture-surface">
-            <div class="capture-primary-row">
-              <label class="primary-cta" for="mealCameraInput">
-                <svg class="cta-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                  <path d="M4 7h3l2-2h6l2 2h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z"/>
-                  <circle cx="12" cy="13.5" r="3.5"/>
-                </svg>
-                <span>拍一桌或一盘饭菜</span>
+            <div class="hud-center-content">
+              <h1 id="mealStageTitle" class="hud-title">对准一桌或一盘饭菜</h1>
+              <p class="hud-sub">逐菜拆解大卡与蛋白碳水，支持中餐油量实时校准</p>
+
+              <label class="shutter-trigger" for="mealCameraInput">
+                <span class="shutter-ring">
+                  <svg class="shutter-crosshair" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+                    <circle cx="18" cy="18" r="10" stroke="currentColor" stroke-width="2"/>
+                    <circle cx="18" cy="18" r="3.2" fill="currentColor"/>
+                    <path d="M18 3V8M18 28V33M3 18H8M28 18H33" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                  </svg>
+                </span>
+                <span class="shutter-label">拍餐算热量</span>
               </label>
+
               <input id="mealCameraInput" class="sr-only" type="file" accept="image/*" capture="environment">
               <input id="mealGalleryInput" class="sr-only" type="file" accept="image/*">
             </div>
+          </div>
 
-            <div class="capture-secondary-links">
-              <label for="mealGalleryInput" class="text-action">从相册选餐食照</label>
-              <span class="sep" aria-hidden="true">/</span>
-              <button type="button" class="text-action" id="toggleMealTextBtn" aria-expanded="false">
-                无 Key 免费测：输入菜名算热量
-              </button>
+          <div class="hud-footer-actions">
+            <label for="mealGalleryInput" class="hud-link">相册选餐食照</label>
+            <span class="hud-sep" aria-hidden="true">/</span>
+            <button type="button" class="hud-link" id="toggleMealTextBtn" aria-expanded="false">
+              无 Key 免费测：输入菜名算热量
+            </button>
+          </div>
+
+          <form class="paste-panel" id="mealTextForm" hidden>
+            <div class="field-group">
+              <label class="field-label" for="mealTextInput">输入今天吃的菜名（用加号或逗号隔开）</label>
+              <textarea id="mealTextInput" class="text-area" rows="2" placeholder="例如：青椒肉丝盖饭 + 一碗紫菜蛋花汤 + 一杯拿铁"></textarea>
             </div>
+            <div class="paste-actions">
+              <button type="submit" class="primary-cta compact-cta">拆解本餐热量与三大营养素</button>
+            </div>
+          </form>
 
-            <!-- 无 Key 免费输入菜名算热量 -->
-            <form class="paste-panel" id="mealTextForm" hidden>
-              <div class="field-group">
-                <label class="field-label" for="mealTextInput">输入今天吃的菜名（用加号或逗号隔开）</label>
-                <textarea id="mealTextInput" class="text-area" rows="2" placeholder="例如：青椒肉丝盖饭 + 一碗紫菜蛋花汤 + 一杯拿铁"></textarea>
-              </div>
-              <div class="paste-actions">
-                <button type="submit" class="primary-cta compact-cta">拆解本餐热量与三大营养素</button>
-              </div>
-            </form>
-
-            <div class="status-banner" id="mealStatusBanner" hidden role="status" aria-live="polite"></div>
-          </div>
-        </section>
-
-        <!-- 3 组高频中餐真实样张 -->
-        <section class="samples-section" aria-labelledby="mealSamplesTitle">
-          <div class="section-head">
-            <h2 id="mealSamplesTitle" class="section-title">先点一顿常见中餐体验油量微调</h2>
-            <p class="section-note">点开后切换「少油/重油」和「半份/一整份」，看热量实时变化。</p>
-          </div>
-          <div class="sample-list" id="mealSampleList"></div>
+          <div class="status-banner" id="mealStatusBanner" hidden role="status" aria-live="polite"></div>
         </section>
 
         <!-- 正餐检验单报告 -->
         <section class="report-section" id="mealReportSection" hidden aria-labelledby="mealReportName">
           <div class="report-sheet" id="mealReportSheet" data-grade="green">
-            <div class="report-header">
+            <div class="report-hero-row">
+              <div class="score-ring-box" aria-label="本餐总热量">
+                <svg class="ring-svg" viewBox="0 0 88 88" aria-hidden="true">
+                  <circle class="ring-bg" cx="44" cy="44" r="36"/>
+                  <circle class="ring-progress" id="mealScoreRing" cx="44" cy="44" r="36" stroke-dasharray="226.2" stroke-dashoffset="0"/>
+                </svg>
+                <div class="ring-center">
+                  <span class="ring-num small-num" id="mealTotalKcal">0</span>
+                  <span class="ring-unit">大卡</span>
+                </div>
+              </div>
+
               <div class="report-title-col">
                 <h2 id="mealReportName" class="report-product"></h2>
+                <p class="verdict-pill" id="mealVerdict"></p>
                 <p class="report-meta" id="mealReportMeta"></p>
-              </div>
-              <div class="score-block" aria-label="本餐总热量">
-                <span class="score-number" id="mealTotalKcal">0</span>
-                <span class="score-unit">大卡</span>
               </div>
             </div>
 
-            <div class="verdict-strip">
-              <p class="verdict-title" id="mealVerdict"></p>
-              <p class="verdict-desc" id="mealSummary"></p>
-            </div>
+            <p class="verdict-desc" id="mealSummary"></p>
 
             <div class="captured-preview" id="mealPreviewWrap" hidden>
               <img id="mealPreviewImg" alt="拍摄的餐食照片">
@@ -327,7 +391,6 @@
               <ul class="dish-list" id="mealDishList"></ul>
             </div>
 
-            <!-- 控卡提醒与下餐补救 -->
             <div class="report-block" id="mealAlertsBlock" hidden>
               <h3 class="block-title">本餐热量预警</h3>
               <ul class="trick-list" id="mealAlertsList"></ul>
@@ -338,36 +401,64 @@
               <ul class="swap-list" id="mealTipsList"></ul>
             </div>
 
-            <!-- 记入今日与生成打卡海报 -->
             <div class="report-footer-action stacked-actions">
               <button type="button" class="primary-cta" id="logMealTodayBtn">
                 记入今日三餐累计
               </button>
-              <button type="button" class="text-action" id="generateMealPosterBtn">
+              <button type="button" class="hud-link" id="generateMealPosterBtn">
                 生成 9:16 餐食热量打卡海报
               </button>
             </div>
           </div>
         </section>
+
+        <!-- 3 组高频中餐真实样张 -->
+        <section class="samples-section" aria-labelledby="mealSamplesTitle">
+          <div class="section-head">
+            <h2 id="mealSamplesTitle" class="section-title">常见中餐样张一键体验</h2>
+            <p class="section-note">点开可滑动「少油/重油」和「半份/一整份」实时看大卡变化。</p>
+          </div>
+          <div class="verdict-card-list" id="mealSampleList"></div>
+        </section>
       </div>
     </main>
 
     <footer class="app-footer">
-      <p>依据预包装食品标签、GB 2760 常见规则与常见中餐营养基准生成，仅供日常饮食参考。</p>
+      <p>懂食汇 · 依据预包装食品标签、GB 2760 常见规则与中餐营养基准生成，仅供选购参考。</p>
       <p class="lan-hint" id="lanHint" hidden></p>
     </footer>
   </div>
+
+  <!-- 底部悬浮暗黑毛玻璃 Dock 导航栏（1:1 还原方案 2） -->
+  <nav class="floating-dock-wrap" aria-label="主模式切换">
+    <div class="floating-dock" role="tablist">
+      <button type="button" class="dock-tab" role="tab" id="tabSnack" aria-selected="true" aria-controls="panelSnack">
+        <svg class="dock-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+          <path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M4 16v2a2 2 0 0 0 2 2h2M16 20h2a2 2 0 0 0 2-2v-2"/>
+          <path d="M8 12h8M9 9h6M9 15h4" stroke-linecap="round"/>
+        </svg>
+        <span>扫配料</span>
+      </button>
+      <button type="button" class="dock-tab" role="tab" id="tabMeal" aria-selected="false" aria-controls="panelMeal">
+        <svg class="dock-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+          <circle cx="12" cy="12" r="7"/>
+          <path d="M4 7v10M20 7v4a2 2 0 0 1-2 2h0v4" stroke-linecap="round"/>
+        </svg>
+        <span>拍正餐</span>
+      </button>
+    </div>
+  </nav>
 
   <!-- 模型与 API 设置弹层 -->
   <dialog class="modal-dialog" id="settingsModal" aria-labelledby="settingsModalTitle">
     <div class="modal-surface">
       <div class="modal-header">
-        <h2 id="settingsModalTitle" class="section-title">视觉大模型设置（v6）</h2>
+        <h2 id="settingsModalTitle" class="section-title">懂食汇 · 视觉模型设置（v7）</h2>
         <button type="button" class="icon-close" id="closeSettingsBtn" aria-label="关闭设置">关闭</button>
       </div>
 
       <p class="modal-lead">
-        拍照识配料表与拍正餐识菜共用同一个视觉模型 Key。填入后仅保存在当前手机浏览器本地，绝不上传至第三方服务器。
+        拍配料表与拍正餐共用同一个视觉模型 Key。填入后仅保存在当前手机浏览器本地，绝不上传至第三方服务器。
       </p>
 
       <form id="settingsForm" class="settings-form">
@@ -395,9 +486,9 @@
         <div class="modal-actions">
           <button type="submit" class="primary-cta compact-cta">保存设置</button>
           <div class="modal-sub-actions">
-            <button type="button" class="text-action" id="testApiBtn">测试接口连通性</button>
-            <span class="sep" aria-hidden="true">/</span>
-            <button type="button" class="text-action danger-text" id="clearKeyBtn">清除本地 Key</button>
+            <button type="button" class="hud-link" id="testApiBtn">测试接口连通性</button>
+            <span class="hud-sep" aria-hidden="true">/</span>
+            <button type="button" class="hud-link danger-text" id="clearKeyBtn">清除本地 Key</button>
           </div>
           <div class="status-banner" id="settingsTestBanner" hidden role="status" aria-live="polite"></div>
         </div>
@@ -414,15 +505,15 @@
       </div>
       <p class="modal-lead">手机端长按下方海报即可存进相册，直接发朋友圈、减脂群或小红书。</p>
       <div class="poster-preview-frame">
-        <img id="posterPreviewImg" alt="生成的 9:16 饮食测评海报">
+        <img id="posterPreviewImg" alt="生成的 9:16 懂食汇测评海报">
       </div>
       <div class="modal-actions">
-        <a id="downloadPosterLink" class="primary-cta compact-cta" download="清配料-饮食报告.png">保存高清 PNG 海报</a>
+        <a id="downloadPosterLink" class="primary-cta compact-cta" download="懂食汇-饮食报告.png">保存高清 PNG 海报</a>
       </div>
     </div>
   </dialog>
 
   <canvas id="posterCanvas" width="1080" height="1920" hidden></canvas>
-  <script type="module" src="./app.js?v=6"></script>
+  <script type="module" src="./app.js?v=7"></script>
 </body>
 </html>
