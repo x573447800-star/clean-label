@@ -1,5 +1,5 @@
-// 识食 Service Worker v19：清理旧缓存，确保体重统一 kg 版即时生效
-const CACHE_NAME = 'shishi-pwa-v19';
+// 识食 Service Worker v20：清理旧缓存，确保 45° 斜倒牛油果 Logo 即时生效
+const CACHE_NAME = 'shishi-pwa-v20';
 
 self.addEventListener('install', () => {
   self.skipWaiting();
