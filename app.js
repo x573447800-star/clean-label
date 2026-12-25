@@ -1,6 +1,6 @@
 // 识食 · 暗黑扫描仪双模式 PWA 控制器（动态 SVG 发光圆环 + 扫配料 + 拍正餐 + 黑曜石 9:16 高定海报）
-import { PROFILES, DEMO_SAMPLES, evaluateSnack } from './shared/gb2760-engine.mjs?v=9';
-import { OIL_LEVELS, PORTION_RATIOS, MEAL_DEMO_SAMPLES, parseMealFromText, evaluateMeal } from './shared/meal-engine.mjs?v=9';
+import { PROFILES, evaluateSnack } from './shared/gb2760-engine.mjs?v=10';
+import { OIL_LEVELS, PORTION_RATIOS, parseMealFromText, evaluateMeal } from './shared/meal-engine.mjs?v=10';
 import {
   PROVIDER_PRESETS,
   VISION_EXTRACTION_PROMPT,
@@ -8,7 +8,7 @@ import {
   parseNutritionFromText,
   callVisionModel,
   testVisionConnection
-} from './shared/vision-client.mjs?v=9';
+} from './shared/vision-client.mjs?v=10';
 
 const STORAGE_KEY_SETTINGS = 'clean_label_api_settings_v1';
 const STORAGE_KEY_HISTORY = 'clean_label_scan_history_v1';
@@ -104,7 +104,6 @@ const els = {
   pasteIngredients: document.getElementById('pasteIngredients'),
   pasteNutrition: document.getElementById('pasteNutrition'),
   statusBanner: document.getElementById('statusBanner'),
-  sampleList: document.getElementById('sampleList'),
   reportSection: document.getElementById('reportSection'),
   reportSheet: document.getElementById('reportSheet'),
   reportScoreRing: document.getElementById('reportScoreRing'),
@@ -150,7 +149,6 @@ const els = {
   mealTextForm: document.getElementById('mealTextForm'),
   mealTextInput: document.getElementById('mealTextInput'),
   mealStatusBanner: document.getElementById('mealStatusBanner'),
-  mealSampleList: document.getElementById('mealSampleList'),
   mealReportSection: document.getElementById('mealReportSection'),
   mealReportSheet: document.getElementById('mealReportSheet'),
   mealScoreRing: document.getElementById('mealScoreRing'),
@@ -278,7 +276,6 @@ function renderProfiles() {
     btn.addEventListener('click', () => {
       state.profileId = p.id;
       renderProfiles();
-      renderSamples();
       if (state.currentSource) {
         const nextReport = evaluateSnack(state.currentSource, state.profileId);
         if (state.currentSource.aiSummary) nextReport.aiSummary = state.currentSource.aiSummary;
@@ -292,45 +289,6 @@ function renderProfiles() {
   }
   const active = PROFILES.find((p) => p.id === state.profileId) || PROFILES[0];
   els.profileFocusText.textContent = active.focus;
-}
-
-function renderSamples() {
-  els.sampleList.innerHTML = '';
-  for (const sample of DEMO_SAMPLES) {
-    const preview = evaluateSnack(sample, state.profileId);
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'sample-row';
-    btn.dataset.grade = preview.grade;
-    if (state.currentSource && state.currentSource.id === sample.id) {
-      btn.classList.add('is-active');
-    }
-
-    const badge = document.createElement('div');
-    badge.className = `mini-ring-badge grade-${preview.grade}`;
-    badge.innerHTML = `<span class="mini-ring-val">${preview.score}</span><span class="mini-ring-unit">分</span>`;
-
-    const info = document.createElement('div');
-    info.className = 'sample-info';
-    const title = document.createElement('p');
-    title.className = 'sample-name';
-    title.textContent = sample.name;
-    const desc = document.createElement('p');
-    desc.className = 'sample-desc';
-    desc.textContent = `${preview.verdict} · ${sample.tag}`;
-    info.append(title, desc);
-
-    btn.append(badge, info);
-    btn.addEventListener('click', () => {
-      showBanner(els.statusBanner, '');
-      state.currentSource = sample;
-      state.currentImageDataUrl = '';
-      const report = evaluateSnack(sample, state.profileId);
-      renderSamples();
-      renderReport(report, '', true);
-    });
-    els.sampleList.appendChild(btn);
-  }
 }
 
 function renderReport(report, imageDataUrl = '', shouldScroll = true) {
@@ -574,51 +532,6 @@ function renderDailyBudget() {
   }
 }
 
-function renderMealSamples() {
-  els.mealSampleList.innerHTML = '';
-  for (const sample of MEAL_DEMO_SAMPLES) {
-    const preview = evaluateMeal(sample, {
-      oilLevel: sample.defaultOil || 'normal',
-      portionRatio: 1,
-      profileId: state.profileId
-    });
-
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'sample-row';
-    btn.dataset.grade = preview.grade;
-    if (state.currentMealSource && state.currentMealSource.id === sample.id) {
-      btn.classList.add('is-active');
-    }
-
-    const badge = document.createElement('div');
-    badge.className = `mini-ring-badge grade-${preview.grade}`;
-    badge.innerHTML = `<span class="mini-ring-val">${preview.totalKcal}</span><span class="mini-ring-unit">大卡</span>`;
-
-    const info = document.createElement('div');
-    info.className = 'sample-info';
-    const title = document.createElement('p');
-    title.className = 'sample-name';
-    title.textContent = sample.name;
-    const desc = document.createElement('p');
-    desc.className = 'sample-desc';
-    desc.textContent = `${sample.tag} · 蛋白 ${preview.macros.proteinG}g / 碳水 ${preview.macros.carbG}g`;
-    info.append(title, desc);
-
-    btn.append(badge, info);
-    btn.addEventListener('click', () => {
-      showBanner(els.mealStatusBanner, '');
-      state.currentMealSource = sample;
-      state.currentMealImageDataUrl = '';
-      state.mealOilLevel = sample.defaultOil || 'normal';
-      state.mealPortionRatio = 1;
-      renderMealSamples();
-      recomputeCurrentMeal(true);
-    });
-    els.mealSampleList.appendChild(btn);
-  }
-}
-
 function renderMealAdjustControls() {
   els.oilLevelGroup.innerHTML = '';
   for (const o of OIL_LEVELS) {
@@ -835,7 +748,6 @@ async function handleSnackImagePicked(file) {
       showBanner(els.statusBanner, '');
       state.currentSource = data.rawExtracted;
       state.currentImageDataUrl = compressedUrl;
-      renderSamples();
       renderReport(data.report, compressedUrl, true);
       pushHistory(data.rawExtracted, data.report);
       return;
@@ -877,7 +789,6 @@ async function handleSnackImagePicked(file) {
     showBanner(els.statusBanner, '');
     state.currentSource = rawExtracted;
     state.currentImageDataUrl = compressedUrl;
-    renderSamples();
     renderReport(report, compressedUrl, true);
     pushHistory(rawExtracted, report);
   } catch (err) {
@@ -922,7 +833,6 @@ async function handleMealImagePicked(file) {
       state.currentMealImageDataUrl = compressedUrl;
       state.mealOilLevel = data.rawExtracted.defaultOil || 'normal';
       state.mealPortionRatio = 1;
-      renderMealSamples();
       renderMealReport(data.report, compressedUrl, true);
       return;
     }
@@ -964,7 +874,6 @@ async function handleMealImagePicked(file) {
     state.currentMealImageDataUrl = compressedUrl;
     state.mealOilLevel = normalized.defaultOil;
     state.mealPortionRatio = 1;
-    renderMealSamples();
     renderMealReport(report, compressedUrl, true);
   } catch (err) {
     showBanner(els.mealStatusBanner, err?.message || '餐食照片处理失败，请重试', true);
@@ -1481,7 +1390,6 @@ els.pastePanel.addEventListener('submit', async (e) => {
     };
     state.currentSource = source;
     state.currentImageDataUrl = '';
-    renderSamples();
     renderReport(report, '', true);
     pushHistory(source, report);
   } catch (err) {
@@ -1563,7 +1471,6 @@ els.mealTextForm.addEventListener('submit', async (e) => {
     state.currentMealImageDataUrl = '';
     state.mealOilLevel = rawExtracted.defaultOil || 'normal';
     state.mealPortionRatio = 1;
-    renderMealSamples();
     renderMealReport(report, '', true);
   } catch (err) {
     showBanner(els.mealStatusBanner, err?.message || '拆解失败，请重试', true);
@@ -1668,13 +1575,11 @@ els.clearHistoryBtn.addEventListener('click', () => {
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js?v=9').catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=10').catch(() => {});
   });
 }
 
 renderProfiles();
-renderSamples();
 renderHistory();
 renderDailyBudget();
-renderMealSamples();
 initConfig();

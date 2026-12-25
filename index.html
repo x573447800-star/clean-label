@@ -8,9 +8,9 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="识食">
   <title>识食 · AI 配料避雷与正餐热量扫描仪</title>
-  <link rel="manifest" href="./manifest.json?v=9">
-  <link rel="icon" type="image/svg+xml" href="./icon.svg?v=9">
-  <link rel="stylesheet" href="./styles.css?v=9">
+  <link rel="manifest" href="./manifest.json?v=10">
+  <link rel="icon" type="image/svg+xml" href="./icon.svg?v=10">
+  <link rel="stylesheet" href="./styles.css?v=10">
 </head>
 <body>
   <div class="ambient-glow" aria-hidden="true"></div>
@@ -190,15 +190,6 @@
               </button>
             </div>
           </div>
-        </section>
-
-        <!-- 超市真实样张一键试测 -->
-        <section class="samples-section" aria-labelledby="samplesTitle">
-          <div class="section-head">
-            <h2 id="samplesTitle" class="section-title">超市高频样张一键体验</h2>
-            <p class="section-note">点击即看完整检验单，切换上方人群实时重算分数。</p>
-          </div>
-          <div class="verdict-card-list" id="sampleList"></div>
         </section>
 
         <!-- 最近扫描记录 -->
@@ -411,15 +402,6 @@
             </div>
           </div>
         </section>
-
-        <!-- 3 组高频中餐真实样张 -->
-        <section class="samples-section" aria-labelledby="mealSamplesTitle">
-          <div class="section-head">
-            <h2 id="mealSamplesTitle" class="section-title">常见中餐样张一键体验</h2>
-            <p class="section-note">点开可滑动「少油/重油」和「半份/一整份」实时看大卡变化。</p>
-          </div>
-          <div class="verdict-card-list" id="mealSampleList"></div>
-        </section>
       </div>
     </main>
 
@@ -453,7 +435,7 @@
   <dialog class="modal-dialog" id="settingsModal" aria-labelledby="settingsModalTitle">
     <div class="modal-surface">
       <div class="modal-header">
-        <h2 id="settingsModalTitle" class="section-title">识食 · 视觉模型设置（v9）</h2>
+        <h2 id="settingsModalTitle" class="section-title">识食 · 视觉模型设置（v10）</h2>
         <button type="button" class="icon-close" id="closeSettingsBtn" aria-label="关闭设置">关闭</button>
       </div>
 
@@ -514,6 +496,6 @@
   </dialog>
 
   <canvas id="posterCanvas" width="1080" height="1920" hidden></canvas>
-  <script type="module" src="./app.js?v=9"></script>
+  <script type="module" src="./app.js?v=10"></script>
 </body>
 </html>
