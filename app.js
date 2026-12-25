@@ -1,6 +1,6 @@
-// 懂食汇 · 暗黑扫描仪双模式 PWA 控制器（动态 SVG 发光圆环 + 扫配料 + 拍正餐 + 黑曜石 9:16 高定海报）
-import { PROFILES, DEMO_SAMPLES, evaluateSnack } from './shared/gb2760-engine.mjs?v=8';
-import { OIL_LEVELS, PORTION_RATIOS, MEAL_DEMO_SAMPLES, parseMealFromText, evaluateMeal } from './shared/meal-engine.mjs?v=8';
+// 识食 · 暗黑扫描仪双模式 PWA 控制器（动态 SVG 发光圆环 + 扫配料 + 拍正餐 + 黑曜石 9:16 高定海报）
+import { PROFILES, DEMO_SAMPLES, evaluateSnack } from './shared/gb2760-engine.mjs?v=9';
+import { OIL_LEVELS, PORTION_RATIOS, MEAL_DEMO_SAMPLES, parseMealFromText, evaluateMeal } from './shared/meal-engine.mjs?v=9';
 import {
   PROVIDER_PRESETS,
   VISION_EXTRACTION_PROMPT,
@@ -8,7 +8,7 @@ import {
   parseNutritionFromText,
   callVisionModel,
   testVisionConnection
-} from './shared/vision-client.mjs?v=8';
+} from './shared/vision-client.mjs?v=9';
 
 const STORAGE_KEY_SETTINGS = 'clean_label_api_settings_v1';
 const STORAGE_KEY_HISTORY = 'clean_label_scan_history_v1';
@@ -975,7 +975,7 @@ async function handleMealImagePicked(file) {
 }
 
 // ============================================================
-// 懂食汇 · 黑曜石高定 9:16 避雷海报 & 餐食打卡海报渲染引擎
+// 识食 · 黑曜石高定 9:16 避雷海报 & 餐食打卡海报渲染引擎
 // ============================================================
 function wrapCanvasText(ctx, text, maxWidth, maxLines = 3) {
   const chars = Array.from(String(text || ''));
@@ -1046,7 +1046,7 @@ async function renderSnackPoster(report) {
   // 2. 品牌顶栏
   ctx.fillStyle = '#F4F7F5';
   ctx.font = '700 48px "PingFang SC", -apple-system, sans-serif';
-  ctx.fillText('懂食汇 · 零食配料避雷报告', 72, 118);
+  ctx.fillText('识食 · 零食配料避雷报告', 72, 118);
   ctx.fillStyle = '#98A69E';
   ctx.font = '500 32px "PingFang SC", sans-serif';
   ctx.fillText(`检测标准：${report.profile.label}人群  |  配料总数：${report.ingredientCount} 项`, 72, 174);
@@ -1196,7 +1196,7 @@ async function renderSnackPoster(report) {
 
   ctx.fillStyle = '#98A69E';
   ctx.font = '600 30px "PingFang SC", sans-serif';
-  ctx.fillText('懂食汇 · 买零食拍配料，远离科技狠活', 72, H - 84);
+  ctx.fillText('识食 · 买零食拍配料，远离科技狠活', 72, H - 84);
   return canvas.toDataURL('image/png');
 }
 
@@ -1222,7 +1222,7 @@ async function renderMealPoster(report) {
 
   ctx.fillStyle = '#F4F7F5';
   ctx.font = '700 48px "PingFang SC", sans-serif';
-  ctx.fillText('懂食汇 · 今日餐食热量打卡', 72, 118);
+  ctx.fillText('识食 · 今日餐食热量打卡', 72, 118);
   ctx.fillStyle = '#98A69E';
   ctx.font = '500 32px "PingFang SC", sans-serif';
   ctx.fillText(`烹调油量：${report.oilLevel.label}  |  均衡分：${report.score} 分  |  约 ${report.totalGrams}g`, 72, 174);
@@ -1335,7 +1335,7 @@ async function renderMealPoster(report) {
 
   ctx.fillStyle = '#98A69E';
   ctx.font = '600 30px "PingFang SC", sans-serif';
-  ctx.fillText('懂食汇 · 零食避雷 × 正餐热量扫描仪', 72, H - 84);
+  ctx.fillText('识食 · 零食避雷 × 正餐热量扫描仪', 72, H - 84);
   return canvas.toDataURL('image/png');
 }
 
@@ -1641,20 +1641,20 @@ els.clearKeyBtn.addEventListener('click', () => {
 els.generatePosterBtn.addEventListener('click', async () => {
   if (!state.currentReport) return;
   const pngUrl = await renderSnackPoster(state.currentReport);
-  els.posterModalTitle.textContent = '懂食汇 · 避雷测评海报';
+  els.posterModalTitle.textContent = '识食 · 避雷测评海报';
   els.posterPreviewImg.src = pngUrl;
   els.downloadPosterLink.href = pngUrl;
-  els.downloadPosterLink.download = `懂食汇-${state.currentReport.productName.slice(0, 12)}.png`;
+  els.downloadPosterLink.download = `识食-${state.currentReport.productName.slice(0, 12)}.png`;
   els.posterModal.showModal();
 });
 
 els.generateMealPosterBtn.addEventListener('click', async () => {
   if (!state.currentMealReport) return;
   const pngUrl = await renderMealPoster(state.currentMealReport);
-  els.posterModalTitle.textContent = '懂食汇 · 餐食热量打卡海报';
+  els.posterModalTitle.textContent = '识食 · 餐食热量打卡海报';
   els.posterPreviewImg.src = pngUrl;
   els.downloadPosterLink.href = pngUrl;
-  els.downloadPosterLink.download = `懂食汇-餐食-${state.currentMealReport.mealName.slice(0, 10)}.png`;
+  els.downloadPosterLink.download = `识食-餐食-${state.currentMealReport.mealName.slice(0, 10)}.png`;
   els.posterModal.showModal();
 });
 
@@ -1668,7 +1668,7 @@ els.clearHistoryBtn.addEventListener('click', () => {
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js?v=8').catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=9').catch(() => {});
   });
 }
 
