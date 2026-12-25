@@ -1,5 +1,5 @@
 // 清配料极简 Service Worker：子路径兼容（本地与 GitHub Pages 均可离线秒开）
-const CACHE_NAME = 'clean-label-pwa-v4';
+const CACHE_NAME = 'clean-label-pwa-v5';
 const CORE_ASSETS = [
   './',
   './index.html',

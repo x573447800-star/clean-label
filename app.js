@@ -850,6 +850,10 @@ async function handleSnackImagePicked(file) {
       model: state.settings.model,
       prompt: VISION_EXTRACTION_PROMPT
     });
+    if (extracted._resolvedModel && extracted._resolvedModel !== state.settings.model) {
+      els.modelInput.value = extracted._resolvedModel;
+      saveSettings({ ...state.settings, model: extracted._resolvedModel });
+    }
 
     const rawExtracted = {
       name: extracted.productName,
@@ -939,6 +943,10 @@ async function handleMealImagePicked(file) {
       model: state.settings.model,
       prompt: MEAL_VISION_PROMPT
     });
+    if (extracted._resolvedModel && extracted._resolvedModel !== state.settings.model) {
+      els.modelInput.value = extracted._resolvedModel;
+      saveSettings({ ...state.settings, model: extracted._resolvedModel });
+    }
 
     const normalized = {
       name: extracted.name || '拍照识别餐食',
@@ -1586,7 +1594,18 @@ els.testApiBtn.addEventListener('click', async () => {
       baseUrl: els.baseUrlInput.value,
       model: els.modelInput.value
     });
-    showBanner(els.settingsTestBanner, `连接成功！模型 ${res.model} 响应正常（${res.ms}ms），点上方「保存设置」即可开拍。`);
+    if (res.autoSwitched && res.model) {
+      els.modelInput.value = res.model;
+      saveSettings({
+        providerId: els.providerSelect.value,
+        apiKey: els.apiKeyInput.value.trim(),
+        baseUrl: els.baseUrlInput.value.trim(),
+        model: res.model
+      });
+      showBanner(els.settingsTestBanner, `连接成功！旧模型已下线，已自动切换并保存为你账号可用的最新模型 ${res.model}（${res.ms}ms），现在可直接去拍照了。`);
+    } else {
+      showBanner(els.settingsTestBanner, `连接成功！模型 ${res.model} 响应正常（${res.ms}ms），点上方「保存设置」即可开拍。`);
+    }
   } catch (err) {
     showBanner(els.settingsTestBanner, err?.message || '连接测试失败', true);
   }

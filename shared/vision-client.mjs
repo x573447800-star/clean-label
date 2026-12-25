@@ -22,8 +22,8 @@ export const PROVIDER_PRESETS = {
     name: 'Google Gemini（海外免费层额度高 · 需代理）',
     protocol: 'gemini',
     baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
-    defaultModel: 'gemini-2.5-flash',
-    signupHint: '前往 aistudio.google.com 免费生成 Key；国内手机流量使用需开启代理。'
+    defaultModel: 'gemini-3-flash-preview',
+    signupHint: '前往 aistudio.google.com 免费生成 Key；若某旧模型下线，点击测试或拍照时会自动探测并切换至你账号可用的最新 Flash 模型。'
   },
   openai: {
     id: 'openai',
@@ -181,34 +181,96 @@ async function fetchWithRetry(endpoint, init, { providerId, timeoutMs = 45000, r
 }
 
 /**
- * 轻量连通性测试（仅发送极小纯文本探针，1-2 秒验证网络、Key 与模型名是否正常）
+ * 当 Gemini 指定模型返回 404（已下线或对新用户关闭）时，实时查询该 Key 真正可用的最新 Flash 模型
+ */
+async function discoverAvailableGeminiModel({ baseUrl, apiKey, excludeModel = '' }) {
+  const listUrl = `${baseUrl}/models?key=${encodeURIComponent(apiKey)}`;
+  const res = await fetchWithRetry(listUrl, { method: 'GET' }, { providerId: 'gemini', timeoutMs: 12000, retries: 0 });
+  if (!res.ok) return null;
+  const data = await res.json().catch(() => null);
+  const models = Array.isArray(data?.models) ? data.models : [];
+
+  const candidates = models
+    .filter((m) => {
+      const methods = Array.isArray(m.supportedGenerationMethods) ? m.supportedGenerationMethods : [];
+      if (!methods.includes('generateContent')) return false;
+      const id = String(m.name || '').replace(/^models\//, '');
+      if (!id || id === excludeModel) return false;
+      if (!/gemini/i.test(id)) return false;
+      if (/embedding|imagen|veo|tts|audio|live|aqa|robotics|computer-use|learnlm/i.test(id)) return false;
+      return true;
+    })
+    .map((m) => String(m.name || '').replace(/^models\//, ''));
+
+  if (!candidates.length) return null;
+
+  // 评分排序：优先最新版 flash（非 2.0/1.5 旧版），其次 pro
+  const scoreModel = (id) => {
+    let s = 0;
+    if (/flash/i.test(id)) s += 50;
+    if (/flash-lite/i.test(id)) s += 5;
+    if (/gemini-4/i.test(id)) s += 60;
+    else if (/gemini-3\.8/i.test(id)) s += 55;
+    else if (/gemini-3\.5/i.test(id)) s += 50;
+    else if (/gemini-3/i.test(id)) s += 45;
+    else if (/gemini-2\.5/i.test(id)) s += 30;
+    else if (/gemini-2\.0/i.test(id)) s += 15;
+    if (/exp|thinking/i.test(id)) s -= 12;
+    if (/latest/i.test(id)) s += 8;
+    return s;
+  };
+
+  candidates.sort((a, b) => scoreModel(b) - scoreModel(a));
+  return candidates[0];
+}
+
+/**
+ * 轻量连通性测试（仅发送极小纯文本探针，1-2 秒验证网络、Key 与模型名是否正常；Gemini 404 时自动发现最新可用模型）
  */
 export async function testVisionConnection({ providerId, apiKey, baseUrl, model }) {
   const cleanKey = sanitizeApiKey(apiKey);
   const preset = PROVIDER_PRESETS[providerId] || PROVIDER_PRESETS.siliconflow;
   const finalBaseUrl = (baseUrl || preset.baseUrl).replace(/\/+$/, '');
-  const finalModel = (model || preset.defaultModel).trim();
+  let finalModel = (model || preset.defaultModel).trim();
   const started = Date.now();
 
   if (preset.protocol === 'gemini') {
-    const endpoint = `${finalBaseUrl}/models/${encodeURIComponent(finalModel)}:generateContent?key=${encodeURIComponent(cleanKey)}`;
-    const res = await fetchWithRetry(
-      endpoint,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ role: 'user', parts: [{ text: '回复 OK' }] }],
-          generationConfig: { maxOutputTokens: 8 }
-        })
-      },
-      { providerId, timeoutMs: 15000, retries: 0 }
-    );
+    const runProbe = async (targetModel) => {
+      const endpoint = `${finalBaseUrl}/models/${encodeURIComponent(targetModel)}:generateContent?key=${encodeURIComponent(cleanKey)}`;
+      return fetchWithRetry(
+        endpoint,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ role: 'user', parts: [{ text: '回复 OK' }] }],
+            generationConfig: { maxOutputTokens: 8 }
+          })
+        },
+        { providerId, timeoutMs: 15000, retries: 0 }
+      );
+    };
+
+    let res = await runProbe(finalModel);
+    let autoSwitched = false;
+    if (res.status === 404) {
+      const discovered = await discoverAvailableGeminiModel({
+        baseUrl: finalBaseUrl,
+        apiKey: cleanKey,
+        excludeModel: finalModel
+      });
+      if (discovered) {
+        finalModel = discovered;
+        autoSwitched = true;
+        res = await runProbe(finalModel);
+      }
+    }
+
     if (!res.ok) {
       const txt = await res.text().catch(() => '');
-      throw new Error(`接口返回 HTTP ${res.status}：${txt.slice(0, 140)}`);
+      throw new Error(`接口返回 HTTP ${res.status}：${txt.slice(0, 160)}`);
     }
-    return { ok: true, ms: Date.now() - started, model: finalModel };
+    return { ok: true, ms: Date.now() - started, model: finalModel, autoSwitched };
   }
 
   const endpoint = `${finalBaseUrl}/chat/completions`;
@@ -252,30 +314,46 @@ export async function callVisionModel({ imageDataUrl, providerId, apiKey, baseUr
   const base64Data = dataMatch[2];
 
   if (preset.protocol === 'gemini') {
-    const endpoint = `${finalBaseUrl}/models/${encodeURIComponent(finalModel)}:generateContent?key=${encodeURIComponent(cleanKey)}`;
-    const response = await fetchWithRetry(
-      endpoint,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [
-            {
-              role: 'user',
-              parts: [
-                { text: prompt },
-                { inlineData: { mimeType, data: base64Data } }
-              ]
+    let activeModel = finalModel;
+    const runGemini = async (targetModel) => {
+      const endpoint = `${finalBaseUrl}/models/${encodeURIComponent(targetModel)}:generateContent?key=${encodeURIComponent(cleanKey)}`;
+      return fetchWithRetry(
+        endpoint,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [
+              {
+                role: 'user',
+                parts: [
+                  { text: prompt },
+                  { inlineData: { mimeType, data: base64Data } }
+                ]
+              }
+            ],
+            generationConfig: {
+              temperature: 0.1,
+              responseMimeType: 'application/json'
             }
-          ],
-          generationConfig: {
-            temperature: 0.1,
-            responseMimeType: 'application/json'
-          }
-        })
-      },
-      { providerId, timeoutMs: 45000, retries: 1 }
-    );
+          })
+        },
+        { providerId, timeoutMs: 45000, retries: 1 }
+      );
+    };
+
+    let response = await runGemini(activeModel);
+    if (response.status === 404) {
+      const discovered = await discoverAvailableGeminiModel({
+        baseUrl: finalBaseUrl,
+        apiKey: cleanKey,
+        excludeModel: activeModel
+      });
+      if (discovered) {
+        activeModel = discovered;
+        response = await runGemini(activeModel);
+      }
+    }
 
     if (!response.ok) {
       const errText = await response.text().catch(() => '');
@@ -283,7 +361,9 @@ export async function callVisionModel({ imageDataUrl, providerId, apiKey, baseUr
     }
     const json = await response.json();
     const content = json?.candidates?.[0]?.content?.parts?.[0]?.text;
-    return extractJsonObject(content);
+    const parsed = extractJsonObject(content);
+    parsed._resolvedModel = activeModel;
+    return parsed;
   }
 
   // OpenAI 兼容多模态协议（硅基流动 / 通义千问 VL / 豆包 / OpenAI）
