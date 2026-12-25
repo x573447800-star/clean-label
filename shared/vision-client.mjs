@@ -3,11 +3,11 @@
 export const PROVIDER_PRESETS = {
   siliconflow: {
     id: 'siliconflow',
-    name: '硅基流动 SiliconFlow（国内 4G/5G 直连 · 注册送额度）',
+    name: '硅基流动 SiliconFlow（国内 4G/5G 直连 · 领 16 元赠金）',
     protocol: 'openai',
     baseUrl: 'https://api.siliconflow.cn/v1',
-    defaultModel: 'Qwen/Qwen2.5-VL-7B-Instruct',
-    signupHint: '国内手机号注册 siliconflow.cn 领免费额度；若免费账户可用 72B 也可手动改为 Qwen/Qwen2.5-VL-72B-Instruct。'
+    defaultModel: 'Qwen/Qwen3-VL-8B-Instruct',
+    signupHint: '国内手机号注册并实名可领 16 元体验券（约可拍 1 万张），免代理 4G/5G 直连。'
   },
   dashscope: {
     id: 'dashscope',
@@ -138,7 +138,7 @@ function formatNetworkError(err, endpoint, providerId) {
   }
 
   if (err?.name === 'AbortError') {
-    return `请求 ${host} 超时（超过 45 秒未返回）。建议改用更轻快的视觉模型（如 Qwen/Qwen2.5-VL-7B-Instruct 或 qwen-vl-plus）后重试。`;
+    return `请求 ${host} 超时（请检查当前网络/代理是否畅通，或换国内直连的硅基流动 Qwen3-VL-8B 后重试）。`;
   }
 
   if (/load failed|failed to fetch|networkerror|fetch failed/i.test(raw)) {
