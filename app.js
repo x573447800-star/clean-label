@@ -1,6 +1,6 @@
-// 识食 · 方案 05 抹茶拿铁撞色风三模式 PWA 控制器（扫配料 / 拍正餐 / 体重记录）
-import { PROFILES, evaluateSnack } from './shared/gb2760-engine.mjs?v=20';
-import { OIL_LEVELS, PORTION_RATIOS, parseMealFromText, evaluateMeal } from './shared/meal-engine.mjs?v=20';
+// 识食 v21 · Goodie AI 极净骨架 × 抹茶薄荷极光三模式 PWA 控制器
+import { PROFILES, evaluateSnack, evaluateSnackMultiGoals } from './shared/gb2760-engine.mjs?v=21';
+import { OIL_LEVELS, PORTION_RATIOS, parseMealFromText, evaluateMeal } from './shared/meal-engine.mjs?v=21';
 import {
   PROVIDER_PRESETS,
   VISION_EXTRACTION_PROMPT,
@@ -8,14 +8,16 @@ import {
   parseNutritionFromText,
   callVisionModel,
   testVisionConnection
-} from './shared/vision-client.mjs?v=20';
+} from './shared/vision-client.mjs?v=21';
 
 const STORAGE_KEY_SETTINGS = 'clean_label_api_settings_v1';
 const STORAGE_KEY_HISTORY = 'clean_label_scan_history_v1';
 const STORAGE_KEY_DAILY = 'clean_label_daily_meals_v1';
 const STORAGE_KEY_WEIGHT = 'shishi_weight_data_v1';
+const STORAGE_KEY_GOALS = 'shishi_selected_goals_v1';
 
 const RING_CIRC_88 = 226.2; // 2 * PI * 36
+const RING_CIRC_48 = 119.38; // 2 * PI * 19
 
 // 5 颗圆形星环偏好映射（顺时针从 12 点起：轻糖控 / 日常吃 / 给娃挑 / 润肤选 / 低钠去肿）
 const PROFILE_UI_ORDER = ['diet', 'general', 'child', 'skin', 'low_sodium'];
@@ -113,9 +115,35 @@ function loadWeightData() {
   return { unit: 'kg', targetKg: null, heightCm: null, logs: [] };
 }
 
+function loadSelectedGoals() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_GOALS);
+    const arr = raw ? JSON.parse(raw) : null;
+    if (Array.isArray(arr)) {
+      const cleaned = arr.filter((id) => PROFILE_UI_ORDER.includes(id));
+      if (cleaned.length > 0) return cleaned;
+    }
+  } catch {
+    // 忽略异常
+  }
+  // 默认开启年轻女性最高频双目标：轻糖控 + 润肤选
+  return ['diet', 'skin'];
+}
+
+function scoreToTier(score) {
+  const s = Number(score) || 0;
+  if (s >= 85) return { tier: 'excellent', label: '非常安心' };
+  if (s >= 70) return { tier: 'good', label: '还不错' };
+  if (s >= 48) return { tier: 'warn', label: '需留意' };
+  return { tier: 'bad', label: '建议避雷' };
+}
+
+const initialGoals = loadSelectedGoals();
+
 const state = {
   activeTab: 'snack',
-  profileId: 'diet', // 默认「轻糖控」
+  selectedGoals: initialGoals,
+  profileId: initialGoals[0] || 'diet',
   providers: Object.values(PROVIDER_PRESETS),
   hasLocalBackend: false,
   hasServerKey: false,
@@ -123,6 +151,7 @@ const state = {
   currentSource: null,
   currentReport: null,
   currentImageDataUrl: '',
+  selectedIngIndex: 0,
   history: loadHistory(),
   mealOilLevel: 'normal',
   mealPortionRatio: 1,
@@ -136,6 +165,7 @@ const state = {
 
 const els = {
   topbar: document.getElementById('topbar'),
+  goalCountChip: document.getElementById('goalCountChip'),
   tabSnack: document.getElementById('tabSnack'),
   tabMeal: document.getElementById('tabMeal'),
   tabWeight: document.getElementById('tabWeight'),
@@ -143,7 +173,6 @@ const els = {
   panelMeal: document.getElementById('panelMeal'),
   panelWeight: document.getElementById('panelWeight'),
   profileGroup: document.getElementById('profileGroup'),
-  activeProfileBadge: document.getElementById('activeProfileBadge'),
   profileFocusText: document.getElementById('profileFocusText'),
   cameraInput: document.getElementById('cameraInput'),
   galleryInput: document.getElementById('galleryInput'),
@@ -156,20 +185,25 @@ const els = {
   statusBanner: document.getElementById('statusBanner'),
   reportSection: document.getElementById('reportSection'),
   reportSheet: document.getElementById('reportSheet'),
-  reportScoreRing: document.getElementById('reportScoreRing'),
+  resultThumbFallback: document.getElementById('resultThumbFallback'),
   reportProductName: document.getElementById('reportProductName'),
   reportMeta: document.getElementById('reportMeta'),
   reportScore: document.getElementById('reportScore'),
   reportVerdict: document.getElementById('reportVerdict'),
-  reportSummary: document.getElementById('reportSummary'),
-  capturedPreviewWrap: document.getElementById('capturedPreviewWrap'),
   capturedPreviewImg: document.getElementById('capturedPreviewImg'),
+  goalsCountLabel: document.getElementById('goalsCountLabel'),
+  goalBreakdownList: document.getElementById('goalBreakdownList'),
   tricksBlock: document.getElementById('tricksBlock'),
   tricksList: document.getElementById('tricksList'),
   energyCallout: document.getElementById('energyCallout'),
   macroGrid: document.getElementById('macroGrid'),
   risksTitle: document.getElementById('risksTitle'),
-  risksList: document.getElementById('risksList'),
+  ingredientStatsText: document.getElementById('ingredientStatsText'),
+  ingredientPillWall: document.getElementById('ingredientPillWall'),
+  ingredientDetailCard: document.getElementById('ingredientDetailCard'),
+  ingDetailName: document.getElementById('ingDetailName'),
+  ingDetailCat: document.getElementById('ingDetailCat'),
+  ingDetailNote: document.getElementById('ingDetailNote'),
   swapList: document.getElementById('swapList'),
   rawIngredientsText: document.getElementById('rawIngredientsText'),
   generatePosterBtn: document.getElementById('generatePosterBtn'),
@@ -297,17 +331,28 @@ function saveDailyData() {
   }
 }
 
+function saveSelectedGoals() {
+  try {
+    localStorage.setItem(STORAGE_KEY_GOALS, JSON.stringify(state.selectedGoals));
+  } catch {
+    // 忽略存储限制
+  }
+}
+
 function pushHistory(source, report) {
+  const tierInfo = scoreToTier(report.score);
   const entry = {
     id: `${Date.now()}`,
+    dateKey: getTodayDateKey(),
     timeText: new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }),
     source,
     productName: report.productName,
     score: report.score,
     grade: report.grade,
-    profileLabel: getProfileLabel(state.profileId)
+    tierLabel: report.tierLabel || tierInfo.label,
+    profileLabel: state.selectedGoals.map((id) => getProfileLabel(id)).join(' · ')
   };
-  state.history = [entry, ...state.history.filter((h) => h.productName !== report.productName)].slice(0, 8);
+  state.history = [entry, ...state.history.filter((h) => h.productName !== report.productName)].slice(0, 10);
   try {
     localStorage.setItem(STORAGE_KEY_HISTORY, JSON.stringify(state.history));
   } catch {
@@ -344,6 +389,20 @@ function updateApiStatusUi() {
   }
 }
 
+function syncTopStatusChip() {
+  const chip = els.goalCountChip || els.headerModePill;
+  if (!chip) return;
+  if (state.activeTab === 'snack') {
+    chip.textContent = `已选 ${state.selectedGoals.length}/${PROFILE_UI_ORDER.length} 目标`;
+  } else if (state.activeTab === 'meal') {
+    const eaten = state.daily.logs.reduce((s, l) => s + (Number(l.kcal) || 0), 0);
+    chip.textContent = `今日 ${eaten} kcal`;
+  } else {
+    const latest = state.weight.logs[0];
+    chip.textContent = latest ? `${formatWeightVal(latest.kg)} kg` : '轻盈曲线';
+  }
+}
+
 function syncScheme07Chrome() {
   if (els.camBackdrop) {
     const isFrost =
@@ -352,19 +411,7 @@ function syncScheme07Chrome() {
       (state.activeTab === 'meal' && !els.mealReportSection.hidden);
     els.camBackdrop.dataset.stage = isFrost ? 'frost' : 'camera';
   }
-  if (els.headerModePill) {
-    if (state.activeTab === 'snack') {
-      els.headerModePill.textContent = getProfileLabel(state.profileId);
-    } else if (state.activeTab === 'meal') {
-      const eaten = state.daily.logs.reduce((s, l) => s + (Number(l.kcal) || 0), 0);
-      els.headerModePill.textContent = `今日 ${eaten} kcal`;
-    } else {
-      const latest = state.weight.logs[0];
-      els.headerModePill.textContent = latest
-        ? `${formatWeightVal(latest.kg, state.weight.unit)} ${getUnitLabel(state.weight.unit)}`
-        : '轻盈曲线';
-    }
-  }
+  syncTopStatusChip();
 }
 
 function switchTab(nextTab) {
@@ -381,19 +428,20 @@ function switchTab(nextTab) {
 }
 
 // ============================================================
-// 模块 A：扫配料（正五边形 5 圆星环环绕中央快门）
+// 模块 A：扫配料（Goodie AI 多选目标 × 正五边形五圆星环）
 // ============================================================
 function renderProfiles() {
   els.profileGroup.innerHTML = '';
   PROFILE_UI_ORDER.forEach((id, idx) => {
     const meta = PROFILE_UI_COPY[id];
     if (!meta) return;
+    const isSelected = state.selectedGoals.includes(id);
+
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = `orbit-node orbit-pos-${idx}`;
-    btn.role = 'radio';
-    btn.setAttribute('aria-label', meta.label);
-    btn.setAttribute('aria-checked', String(id === state.profileId));
+    btn.setAttribute('aria-label', `${meta.label}${isSelected ? '（已选）' : ''}`);
+    btn.setAttribute('aria-pressed', String(isSelected));
 
     const lines = meta.circleLines || [meta.label];
     for (const line of lines) {
@@ -402,11 +450,27 @@ function renderProfiles() {
       btn.appendChild(span);
     }
 
+    // Goodie 同款微型圆形对勾
+    const check = document.createElement('span');
+    check.className = 'orbit-node-check';
+    check.setAttribute('aria-hidden', 'true');
+    check.innerHTML = '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.2L5 8.7L9.5 3.5"/></svg>';
+    btn.appendChild(check);
+
     btn.addEventListener('click', () => {
-      state.profileId = id;
+      const exists = state.selectedGoals.includes(id);
+      if (exists) {
+        // 至少保留 1 个健康目标
+        if (state.selectedGoals.length <= 1) return;
+        state.selectedGoals = state.selectedGoals.filter((g) => g !== id);
+      } else {
+        state.selectedGoals = [...state.selectedGoals, id];
+      }
+      state.profileId = state.selectedGoals[0] || 'diet';
+      saveSelectedGoals();
       renderProfiles();
       if (state.currentSource) {
-        const nextReport = evaluateSnack(state.currentSource, state.profileId);
+        const nextReport = evaluateSnackMultiGoals(state.currentSource, state.selectedGoals);
         if (state.currentSource.aiSummary) nextReport.aiSummary = state.currentSource.aiSummary;
         renderReport(nextReport, state.currentImageDataUrl, false);
       }
@@ -416,40 +480,122 @@ function renderProfiles() {
     });
     els.profileGroup.appendChild(btn);
   });
-  const activeCopy = PROFILE_UI_COPY[state.profileId] || PROFILE_UI_COPY.diet;
-  if (els.activeProfileBadge) {
-    els.activeProfileBadge.textContent = `${activeCopy.label}模式`;
-  }
-  els.profileFocusText.textContent = activeCopy.focus;
+
+  const labels = state.selectedGoals.map((id) => getProfileLabel(id)).join(' · ');
+  els.profileFocusText.textContent = `已选：${labels}（点击圆球可自由多选）`;
   syncScheme07Chrome();
 }
 
+function renderIngredientDetail(tags, activeIdx) {
+  if (!els.ingredientDetailCard || !Array.isArray(tags) || tags.length === 0) {
+    if (els.ingredientDetailCard) els.ingredientDetailCard.hidden = true;
+    return;
+  }
+  const safeIdx = Math.max(0, Math.min(tags.length - 1, activeIdx));
+  state.selectedIngIndex = safeIdx;
+  const item = tags[safeIdx];
+
+  els.ingredientPillWall.querySelectorAll('.ing-pill').forEach((pill, i) => {
+    pill.setAttribute('aria-selected', String(i === safeIdx));
+  });
+
+  els.ingredientDetailCard.hidden = false;
+  els.ingredientDetailCard.dataset.status = item.status;
+  els.ingDetailName.textContent = item.name;
+  els.ingDetailCat.textContent = item.penalty ? `${item.category} · -${item.penalty}分` : item.category;
+  els.ingDetailNote.textContent = item.note;
+}
+
 function renderReport(report, imageDataUrl = '', shouldScroll = true) {
-  state.currentReport = report;
+  // 兜底确保始终带有多目标分项与月牙配料标签
+  const enriched =
+    Array.isArray(report.goalBreakdowns) && Array.isArray(report.ingredientTags)
+      ? report
+      : evaluateSnackMultiGoals(
+          state.currentSource || {
+            name: report.productName,
+            frontClaim: report.frontClaim,
+            ingredientsText: (report.ingredientsList || []).join('、'),
+            servingSizeG: report.energy?.servingSizeG || 100,
+            nutritionPer100: {
+              energyKj: report.energy?.kjPer100 || 0,
+              proteinG: report.macros?.proteinG,
+              fatG: report.macros?.fatG,
+              carbG: report.macros?.carbG,
+              sodiumMg: report.macros?.sodiumMg
+            }
+          },
+          state.selectedGoals
+        );
+
+  state.currentReport = enriched;
   els.reportSection.hidden = false;
-  els.reportSheet.dataset.grade = report.grade;
 
-  els.reportProductName.textContent = report.productName;
-  els.reportMeta.textContent = `${getProfileLabel(state.profileId)}模式 · 共 ${report.ingredientCount || 0} 种成分`;
-  els.reportScore.textContent = String(report.score);
-  els.reportVerdict.textContent = report.verdict;
-  els.reportSummary.textContent = report.aiSummary ? `${report.aiSummary} ${report.summary}` : report.summary;
+  const tierInfo = scoreToTier(enriched.score);
+  els.reportSheet.dataset.grade = enriched.grade;
+  els.reportSheet.dataset.tier = tierInfo.tier;
 
-  const pct = Math.max(0.05, Math.min(1, report.score / 100));
-  els.reportScoreRing.style.strokeDashoffset = String((RING_CIRC_88 * (1 - pct)).toFixed(2));
+  // 1) Goodie 左图右分头卡
+  els.reportScore.textContent = `${enriched.score}/100`;
+  els.reportVerdict.textContent = enriched.tierLabel || tierInfo.label;
+  els.reportProductName.textContent = enriched.productName;
+  els.reportMeta.textContent = `共识别 ${enriched.ingredientCount || 0} 种成分 · ${enriched.verdict}`;
 
   if (imageDataUrl) {
-    els.capturedPreviewWrap.hidden = false;
+    els.capturedPreviewImg.hidden = false;
     els.capturedPreviewImg.src = imageDataUrl;
+    if (els.resultThumbFallback) els.resultThumbFallback.hidden = true;
   } else {
-    els.capturedPreviewWrap.hidden = true;
+    els.capturedPreviewImg.hidden = true;
     els.capturedPreviewImg.removeAttribute('src');
+    if (els.resultThumbFallback) els.resultThumbFallback.hidden = false;
   }
 
+  // 2) Goodie 同款「你的健康目标」分项小圆环打分列表
+  const goals = enriched.goalBreakdowns || [];
+  if (els.goalsCountLabel) {
+    els.goalsCountLabel.textContent = `${goals.length} 项逐一评估`;
+  }
+  if (els.goalBreakdownList) {
+    els.goalBreakdownList.innerHTML = '';
+    for (const g of goals) {
+      const gTier = scoreToTier(g.score);
+      const offset = (RING_CIRC_48 * (1 - Math.max(0.06, Math.min(1, g.score / 100)))).toFixed(2);
+
+      const li = document.createElement('li');
+      li.className = 'goal-breakdown-item';
+
+      const ringBox = document.createElement('div');
+      ringBox.className = 'goal-mini-ring';
+      ringBox.dataset.tier = gTier.tier;
+      ringBox.innerHTML = `
+        <svg viewBox="0 0 48 48" aria-hidden="true">
+          <circle class="goal-mini-track" cx="24" cy="24" r="19"/>
+          <circle class="goal-mini-arc" cx="24" cy="24" r="19" stroke-dasharray="${RING_CIRC_48}" stroke-dashoffset="${offset}"/>
+        </svg>
+        <span class="goal-mini-val">${g.score}</span>
+      `;
+
+      const copy = document.createElement('div');
+      copy.className = 'goal-breakdown-copy';
+      const title = document.createElement('p');
+      title.className = 'goal-breakdown-title';
+      title.textContent = g.headline;
+      const reason = document.createElement('p');
+      reason.className = 'goal-breakdown-reason';
+      reason.textContent = g.reason;
+      copy.append(title, reason);
+
+      li.append(ringBox, copy);
+      els.goalBreakdownList.appendChild(li);
+    }
+  }
+
+  // 3) 抓到的营销小套路
   els.tricksList.innerHTML = '';
-  if (report.tricks && report.tricks.length > 0) {
+  if (enriched.tricks && enriched.tricks.length > 0) {
     els.tricksBlock.hidden = false;
-    for (const trick of report.tricks) {
+    for (const trick of enriched.tricks) {
       const li = document.createElement('li');
       li.className = 'trick-item';
       const t = document.createElement('p');
@@ -465,7 +611,35 @@ function renderReport(report, imageDataUrl = '', shouldScroll = true) {
     els.tricksBlock.hidden = true;
   }
 
-  const e = report.energy;
+  // 4) Goodie 标志性「月牙色标配料胶囊墙」+ 点击原地展开解释卡
+  const tags = enriched.ingredientTags || [];
+  const riskCount = tags.filter((t) => t.status !== 'good').length;
+  const goodCount = tags.length - riskCount;
+  if (els.ingredientStatsText) {
+    els.ingredientStatsText.textContent =
+      riskCount > 0 ? `${goodCount} 安心 · ${riskCount} 留意` : `全部 ${goodCount} 项安心`;
+  }
+  if (els.ingredientPillWall) {
+    els.ingredientPillWall.innerHTML = '';
+    tags.forEach((tag, idx) => {
+      const pill = document.createElement('button');
+      pill.type = 'button';
+      pill.className = 'ing-pill';
+      pill.role = 'option';
+      pill.dataset.status = tag.status;
+      pill.textContent = tag.name;
+      pill.addEventListener('click', () => renderIngredientDetail(tags, idx));
+      els.ingredientPillWall.appendChild(pill);
+    });
+    // 默认聚焦第一颗最需留意的红/橙配料，便于一眼看懂核心雷点
+    let defaultIdx = tags.findIndex((t) => t.status === 'bad');
+    if (defaultIdx < 0) defaultIdx = tags.findIndex((t) => t.status === 'warn');
+    if (defaultIdx < 0) defaultIdx = 0;
+    renderIngredientDetail(tags, defaultIdx);
+  }
+
+  // 5) 热量换算与营养
+  const e = enriched.energy;
   if (e.kjPer100 > 0) {
     els.energyCallout.innerHTML = `每 100g 约 <strong>${e.kcalPer100} 大卡</strong>（${e.kjPer100} kJ）；吃一整份（${e.servingSizeG}g）约 <strong>${e.totalKcal} 大卡</strong>，相当于 <strong>${e.riceBowls} 碗米饭</strong>，慢跑约 <strong>${e.jogMinutes} 分钟</strong>。`;
   } else {
@@ -474,10 +648,10 @@ function renderReport(report, imageDataUrl = '', shouldScroll = true) {
 
   const fmtMacro = (val, unit) => (val === null || val === undefined ? '未填' : `${val}${unit}`);
   const macroRows = [
-    { label: '蛋白质', val: fmtMacro(report.macros.proteinG, 'g') },
-    { label: '脂肪', val: fmtMacro(report.macros.fatG, 'g') },
-    { label: '碳水', val: fmtMacro(report.macros.carbG, 'g') },
-    { label: '钠含量', val: fmtMacro(report.macros.sodiumMg, 'mg') }
+    { label: '蛋白质', val: fmtMacro(enriched.macros.proteinG, 'g') },
+    { label: '脂肪', val: fmtMacro(enriched.macros.fatG, 'g') },
+    { label: '碳水', val: fmtMacro(enriched.macros.carbG, 'g') },
+    { label: '钠含量', val: fmtMacro(enriched.macros.sodiumMg, 'mg') }
   ];
   els.macroGrid.innerHTML = '';
   for (const m of macroRows) {
@@ -491,46 +665,8 @@ function renderReport(report, imageDataUrl = '', shouldScroll = true) {
     els.macroGrid.appendChild(cell);
   }
 
-  els.risksList.innerHTML = '';
-  if (report.matchedRisks.length === 0) {
-    els.risksTitle.textContent = '成分拆解（配料很干净）';
-    const li = document.createElement('li');
-    li.className = 'risk-item';
-    li.textContent = '没有发现反式脂肪马甲、人工色素、常见防腐剂或高危代糖，可以放心选。';
-    els.risksList.appendChild(li);
-  } else {
-    els.risksTitle.textContent = `成分拆解（需留意 ${report.matchedRisks.length} 类）`;
-    for (const r of report.matchedRisks) {
-      const li = document.createElement('li');
-      li.className = 'risk-item';
-      const head = document.createElement('div');
-      head.className = 'risk-row-head';
-
-      const cat = document.createElement('span');
-      cat.className = `risk-cat grade-${r.severity === 'high' ? 'red' : r.severity === 'medium' ? 'yellow' : 'green'}`;
-      cat.textContent = r.category;
-
-      const pen = document.createElement('span');
-      pen.className = `risk-penalty grade-${r.severity === 'high' ? 'red' : 'yellow'}`;
-      pen.textContent = `-${r.penalty}分`;
-
-      head.append(cat, pen);
-
-      const hits = document.createElement('p');
-      hits.className = 'risk-hits';
-      hits.textContent = `命中成分：${r.hits.join('、')}`;
-
-      const note = document.createElement('p');
-      note.className = 'risk-note';
-      note.textContent = r.note;
-
-      li.append(head, hits, note);
-      els.risksList.appendChild(li);
-    }
-  }
-
   els.swapList.innerHTML = '';
-  for (const s of report.swapSuggestions || []) {
+  for (const s of enriched.swapSuggestions || []) {
     const li = document.createElement('li');
     li.className = 'swap-item';
     li.textContent = s;
@@ -538,8 +674,8 @@ function renderReport(report, imageDataUrl = '', shouldScroll = true) {
   }
 
   els.rawIngredientsText.textContent =
-    report.ingredientsList && report.ingredientsList.length > 0
-      ? report.ingredientsList.join('、')
+    enriched.ingredientsList && enriched.ingredientsList.length > 0
+      ? enriched.ingredientsList.join('、')
       : '无原始配料文本';
 
   if (shouldScroll) {
@@ -555,30 +691,64 @@ function renderHistory() {
   }
   els.historySection.hidden = false;
   els.historyList.innerHTML = '';
+
+  const today = getTodayDateKey();
+  let lastDateHeading = '';
+
   for (const item of state.history) {
+    const dKey = item.dateKey || today;
+    const heading = dKey === today ? '今天' : dKey;
+    if (heading !== lastDateHeading) {
+      lastDateHeading = heading;
+      const dateEl = document.createElement('p');
+      dateEl.className = 'history-date-label';
+      dateEl.textContent = heading;
+      els.historyList.appendChild(dateEl);
+    }
+
+    const tierInfo = scoreToTier(item.score);
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'history-row';
 
-    const badge = document.createElement('div');
-    badge.className = `mini-ring-badge grade-${item.grade}`;
-    badge.innerHTML = `<span class="mini-ring-val">${item.score}</span><span class="mini-ring-unit">分</span>`;
+    const thumb = document.createElement('div');
+    thumb.className = 'history-thumb';
+    thumb.dataset.tier = tierInfo.tier;
+    thumb.textContent = String(item.score);
 
-    const info = document.createElement('div');
-    info.className = 'sample-info';
+    const main = document.createElement('div');
+    main.className = 'history-main';
+
+    const scoreRow = document.createElement('div');
+    scoreRow.className = 'history-score-row';
+    const scoreNum = document.createElement('span');
+    scoreNum.className = 'history-score-num';
+    scoreNum.dataset.tier = tierInfo.tier;
+    scoreNum.textContent = `${item.score}/100`;
+    const tierTag = document.createElement('span');
+    tierTag.className = 'history-tier-tag';
+    tierTag.dataset.tier = tierInfo.tier;
+    tierTag.textContent = item.tierLabel || tierInfo.label;
+    scoreRow.append(scoreNum, tierTag);
+
     const name = document.createElement('p');
     name.className = 'sample-name';
     name.textContent = item.productName;
     const meta = document.createElement('p');
     meta.className = 'sample-desc';
-    meta.textContent = `${item.timeText} · ${item.profileLabel}`;
-    info.append(name, meta);
+    meta.textContent = `${item.timeText} · ${item.profileLabel || '多目标'}`;
+    main.append(scoreRow, name, meta);
 
-    btn.append(badge, info);
+    const arrow = document.createElement('span');
+    arrow.className = 'history-chevron';
+    arrow.setAttribute('aria-hidden', 'true');
+    arrow.textContent = '›';
+
+    btn.append(thumb, main, arrow);
     btn.addEventListener('click', () => {
       state.currentSource = item.source;
       state.currentImageDataUrl = '';
-      const report = evaluateSnack(item.source, state.profileId);
+      const report = evaluateSnackMultiGoals(item.source, state.selectedGoals);
       renderReport(report, '', true);
     });
     els.historyList.appendChild(btn);
@@ -883,8 +1053,10 @@ async function handleSnackImagePicked(file) {
       showBanner(els.statusBanner, '');
       state.currentSource = data.rawExtracted;
       state.currentImageDataUrl = compressedUrl;
-      renderReport(data.report, compressedUrl, true);
-      pushHistory(data.rawExtracted, data.report);
+      const multiReport = evaluateSnackMultiGoals(data.rawExtracted, state.selectedGoals);
+      if (data.rawExtracted?.aiSummary) multiReport.aiSummary = data.rawExtracted.aiSummary;
+      renderReport(multiReport, compressedUrl, true);
+      pushHistory(data.rawExtracted, multiReport);
       return;
     }
 
@@ -918,7 +1090,7 @@ async function handleSnackImagePicked(file) {
       swapSuggestions: extracted.swapSuggestions || [],
       aiSummary: extracted.aiSummary || ''
     };
-    const report = evaluateSnack(rawExtracted, state.profileId);
+    const report = evaluateSnackMultiGoals(rawExtracted, state.selectedGoals);
     if (rawExtracted.aiSummary) report.aiSummary = rawExtracted.aiSummary;
 
     showBanner(els.statusBanner, '');
@@ -1077,11 +1249,11 @@ async function renderSnackPoster(report) {
   }[report.grade] || { main: '#527441', soft: '#EEF4E9', label: '成分测评' };
 
   // 方案 05 抹茶拿铁撞色海报底：上方浓郁抹茶绿横幅 + 下方奶油拿铁白底
-  ctx.fillStyle = '#F6F7F1';
+  ctx.fillStyle = '#FAFBF9';
   ctx.fillRect(0, 0, W, H);
   const topGrad = ctx.createLinearGradient(0, 0, 0, 380);
-  topGrad.addColorStop(0, '#4E703D');
-  topGrad.addColorStop(1, '#6E9157');
+  topGrad.addColorStop(0, '#466F39');
+  topGrad.addColorStop(1, '#6C9858');
   ctx.fillStyle = topGrad;
   ctx.beginPath();
   ctx.roundRect(0, -40, W, 420, 48);
@@ -1259,11 +1431,11 @@ async function renderMealPoster(report) {
     red: { main: '#E04B5C', soft: '#FFEFF1', label: '高热量预警' }
   }[report.grade] || { main: '#527441', soft: '#EEF4E9', label: '今日饮食记录' };
 
-  ctx.fillStyle = '#F6F7F1';
+  ctx.fillStyle = '#FAFBF9';
   ctx.fillRect(0, 0, W, H);
   const topGrad = ctx.createLinearGradient(0, 0, 0, 380);
-  topGrad.addColorStop(0, '#4E703D');
-  topGrad.addColorStop(1, '#6E9157');
+  topGrad.addColorStop(0, '#466F39');
+  topGrad.addColorStop(1, '#6C9858');
   ctx.fillStyle = topGrad;
   ctx.beginPath();
   ctx.roundRect(0, -40, W, 420, 48);
@@ -1542,7 +1714,7 @@ function renderWeightChart(logs, targetKg) {
     const ty = Number(toY(targetDisp).toFixed(1));
     targetSvg = `
       <line x1="${padL}" y1="${ty}" x2="${W - padR}" y2="${ty}" stroke="#89a874" stroke-width="1.2" stroke-dasharray="4 4" opacity="0.75"/>
-      <text x="${W - padR}" y="${Math.max(14, ty - 5)}" text-anchor="end" fill="#527441" font-size="10.5" font-weight="600">目标 ${targetDisp.toFixed(1)} kg</text>
+      <text x="${W - padR}" y="${Math.max(14, ty - 5)}" text-anchor="end" fill="#3f6a34" font-size="10.5" font-weight="600">目标 ${targetDisp.toFixed(1)} kg</text>
     `;
   }
 
@@ -1565,9 +1737,9 @@ function renderWeightChart(logs, targetKg) {
       const showVal = labelIndices.has(i);
       const showDate = i === 0 || isLast || (pts.length <= 5);
       return `
-        <circle cx="${p.x}" cy="${p.y}" r="${isLast ? 5 : 3.8}" fill="${isLast ? '#527441' : '#ffffff'}" stroke="#527441" stroke-width="2.2"/>
-        ${showVal ? `<text x="${p.x}" y="${Math.max(14, p.y - 10)}" text-anchor="middle" fill="${isLast ? '#212a1e' : '#687564'}" font-size="11" font-weight="${isLast ? '700' : '600'}">${p.valText}</text>` : ''}
-        ${showDate ? `<text x="${p.x}" y="${H - 6}" text-anchor="middle" fill="#939f8e" font-size="10.5">${p.dateLabel}</text>` : ''}
+        <circle cx="${p.x}" cy="${p.y}" r="${isLast ? 5 : 3.8}" fill="${isLast ? '#3f6a34' : '#ffffff'}" stroke="#3f6a34" stroke-width="2.2"/>
+        ${showVal ? `<text x="${p.x}" y="${Math.max(14, p.y - 10)}" text-anchor="middle" fill="${isLast ? '#111827' : '#667085'}" font-size="11" font-weight="${isLast ? '700' : '600'}">${p.valText}</text>` : ''}
+        ${showDate ? `<text x="${p.x}" y="${H - 6}" text-anchor="middle" fill="#98a2b3" font-size="10.5">${p.dateLabel}</text>` : ''}
       `;
     })
     .join('');
@@ -1576,14 +1748,14 @@ function renderWeightChart(logs, targetKg) {
     <svg class="weight-chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="近期体重变化折线图">
       <defs>
         <linearGradient id="weightAreaGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#688b52" stop-opacity="0.22"/>
-          <stop offset="100%" stop-color="#688b52" stop-opacity="0.01"/>
+          <stop offset="0%" stop-color="#5d8f49" stop-opacity="0.22"/>
+          <stop offset="100%" stop-color="#5d8f49" stop-opacity="0.01"/>
         </linearGradient>
       </defs>
-      <line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="#edf1ea" stroke-width="1"/>
+      <line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="#edf0f3" stroke-width="1"/>
       ${targetSvg}
       ${areaPath ? `<path d="${areaPath}" fill="url(#weightAreaGrad)"/>` : ''}
-      ${pts.length > 1 ? `<path d="${linePath}" fill="none" stroke="#527441" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>` : ''}
+      ${pts.length > 1 ? `<path d="${linePath}" fill="none" stroke="#3f6a34" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>` : ''}
       ${dotsSvg}
     </svg>
   `;
@@ -1594,7 +1766,7 @@ function renderWeightModule() {
 
   els.weightCurrentUnit.textContent = 'kg';
   els.weightTargetLabel.textContent = '目标体重（kg）';
-  els.weightValueInput.placeholder = '输入体重（kg），例 52.3';
+  els.weightValueInput.placeholder = '体重（kg），例 52.3';
   els.weightTargetInput.placeholder = '例如 49';
   els.weightTargetInput.value = targetKg ? formatWeightVal(targetKg) : '';
   els.weightHeightInput.value = heightCm ? String(heightCm) : '';
@@ -1822,7 +1994,7 @@ els.pastePanel.addEventListener('submit', async (e) => {
       profileId: state.profileId
     };
 
-    let report;
+    let baseReport;
     if (state.hasLocalBackend) {
       const res = await fetch('./api/analyze-text', {
         method: 'POST',
@@ -1834,10 +2006,10 @@ els.pastePanel.addEventListener('submit', async (e) => {
         showBanner(els.statusBanner, data.error || '分析失败，请重试', true);
         return;
       }
-      report = data.report;
+      baseReport = data.report;
     } else {
       const parsedNutrition = parseNutritionFromText(payload.nutritionText || payload.ingredientsText);
-      report = evaluateSnack(
+      baseReport = evaluateSnack(
         {
           name: payload.productName,
           frontClaim: payload.frontClaim,
@@ -1854,15 +2026,16 @@ els.pastePanel.addEventListener('submit', async (e) => {
       name: payload.productName,
       frontClaim: payload.frontClaim,
       ingredientsText: payload.ingredientsText,
-      servingSizeG: report.energy.servingSizeG,
+      servingSizeG: baseReport.energy.servingSizeG,
       nutritionPer100: {
-        energyKj: report.energy.kjPer100,
-        proteinG: report.macros.proteinG,
-        fatG: report.macros.fatG,
-        carbG: report.macros.carbG,
-        sodiumMg: report.macros.sodiumMg
+        energyKj: baseReport.energy.kjPer100,
+        proteinG: baseReport.macros.proteinG,
+        fatG: baseReport.macros.fatG,
+        carbG: baseReport.macros.carbG,
+        sodiumMg: baseReport.macros.sodiumMg
       }
     };
+    const report = evaluateSnackMultiGoals(source, state.selectedGoals);
     state.currentSource = source;
     state.currentImageDataUrl = '';
     renderReport(report, '', true);
@@ -2074,7 +2247,7 @@ if (els.forceUpdateBtn) {
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js?v=20').catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=21').catch(() => {});
   });
 }
 

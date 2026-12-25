@@ -354,16 +354,59 @@ export function evaluateSnack(input, profileId = 'general') {
     return digits === 0 ? Math.round(n) : Number(n.toFixed(digits));
   };
 
+  // 为每一种配料逐项定级（供 Goodie 同款绿/橙/红左月牙胶囊墙点击展开解读）
+  const ingredientTags = items.map((name) => {
+    let bestRule = null;
+    let bestSeverityRank = 0;
+    const rankMap = { low: 1, medium: 2, high: 3 };
+    for (const rule of INGREDIENT_RULES) {
+      if (rule.keywords.some((kw) => name.includes(kw))) {
+        const mult = (rule.profileMultipliers && rule.profileMultipliers[profile.id]) || 1;
+        const estPenalty = Math.round(rule.basePenalty * mult);
+        const rRank = estPenalty >= 13 ? 3 : estPenalty >= 6 ? 2 : rankMap[rule.severity] || 1;
+        if (rRank > bestSeverityRank) {
+          bestSeverityRank = rRank;
+          bestRule = { rule, estPenalty };
+        }
+      }
+    }
+    if (!bestRule) {
+      return {
+        name,
+        status: 'good',
+        category: '基础 / 天然配料',
+        note: '未命中高危添加剂、隐形糖或反式脂肪马甲警示库，日常适量食用较安心。'
+      };
+    }
+    const status = bestSeverityRank >= 3 ? 'bad' : 'warn';
+    return {
+      name,
+      status,
+      category: bestRule.rule.category,
+      penalty: bestRule.estPenalty,
+      note: bestRule.rule.plainNote
+    };
+  });
+
+  // 按 Goodie AI 4 档语义细分标签（保持底层 grade 为 green/yellow/red 兼容旧逻辑）
+  let tierLabel = '安心选';
+  if (score >= 85) tierLabel = '非常安心';
+  else if (score >= 70) tierLabel = '还不错';
+  else if (score >= 48) tierLabel = '需留意';
+  else tierLabel = '建议避雷';
+
   return {
     productName: input.name || input.productName || '未命名零食扫描',
     frontClaim: input.frontClaim || '',
     profile,
     score,
     grade,
+    tierLabel,
     verdict,
     summary,
     ingredientCount: items.length,
     ingredientsList: items,
+    ingredientTags,
     energy,
     macros: {
       proteinG: toNullableNum(nutrition.proteinG, 1),
@@ -379,5 +422,106 @@ export function evaluateSnack(input, profileId = 'general') {
         : score < 78
           ? ['优先选配料表不超过 5 行、前三位无白砂糖/糖浆/植脂末的同类产品', '尽量避开人工色素与多余防腐剂，认准短保原味款']
           : ['配料表整体干净，按包装建议份量适量食用即可']
+  };
+}
+
+/**
+ * Goodie AI 同款多目标分项评分引擎：对用户同时勾选的多个目标分别产出 0-100 圆环分与针对性结论
+ */
+export function evaluateSnackMultiGoals(input, goalIds = ['diet']) {
+  const validIds = Array.isArray(goalIds) && goalIds.length > 0 ? goalIds : ['diet'];
+  const uniqueIds = [...new Set(validIds)].filter((id) => PROFILES.some((p) => p.id === id));
+  const targetIds = uniqueIds.length > 0 ? uniqueIds : ['diet'];
+
+  // 不同健康目标最核心关注的成分优先级（确保多目标逐项解读各说重点、不重复）
+  const GOAL_PRIORITY_CATEGORIES = {
+    diet: ['游离糖 / 隐形升糖', '反式脂肪马甲', '人工代糖 / 甜味剂'],
+    skin: ['游离糖 / 隐形升糖', '反式脂肪马甲', '人工合成色素', '防腐剂 / 抗氧化剂'],
+    low_sodium: ['重口增鲜 / 隐形钠', '乳化增稠 / 口感改良', '防腐剂 / 抗氧化剂'],
+    child: ['人工合成色素', '人工代糖 / 甜味剂', '防腐剂 / 抗氧化剂', '刺激性成分'],
+    general: ['反式脂肪马甲', '防腐剂 / 抗氧化剂', '人工合成色素', '游离糖 / 隐形升糖']
+  };
+
+  const perGoal = targetIds.map((id) => {
+    const r = evaluateSnack(input, id);
+    const prio = GOAL_PRIORITY_CATEGORIES[id] || [];
+    const pickRisk =
+      prio.map((cat) => r.matchedRisks.find((m) => m.category === cat)).find(Boolean) || r.matchedRisks[0];
+    const extraRisks = r.matchedRisks.filter((m) => m !== pickRisk);
+
+    let headline = '';
+    let reason = '';
+    if (r.score >= 85) {
+      headline = `契合「${r.profile.label}」目标`;
+      reason = r.ingredientCount <= 6
+        ? `仅含 ${r.ingredientCount} 种配料，干净无负担，可放心纳入日常清单。`
+        : '未踩中该目标的核心高危成分，整体表现优秀。';
+    } else if (r.score >= 70) {
+      headline = `基本符合「${r.profile.label}」`;
+      reason = pickRisk
+        ? `轻度含${pickRisk.category}（${pickRisk.hits.slice(0, 2).join('、')}），注意控制单次食用量。`
+        : '整体尚可，偶尔解馋无妨。';
+    } else {
+      headline = `不太适合「${r.profile.label}」`;
+      if (id === 'diet' && pickRisk?.category === '游离糖 / 隐形升糖') {
+        reason = `含${pickRisk.hits.slice(0, 2).join('、')}等快速升糖成分，容易拉高血糖波动与热量。`;
+      } else if (id === 'skin' && pickRisk) {
+        const second = extraRisks[0];
+        reason = second
+          ? `同时含${pickRisk.hits.slice(0, 2).join('、')}与${second.hits.slice(0, 2).join('、')}，易加重糖化暗沉与出油。`
+          : `命中${pickRisk.category}（${pickRisk.hits.slice(0, 2).join('、')}），皮肤管理期建议少吃。`;
+      } else if (id === 'low_sodium' && pickRisk?.category === '重口增鲜 / 隐形钠') {
+        reason = `含${pickRisk.hits.slice(0, 2).join('、')}等调味/隐形钠来源，睡前或水肿期建议避开。`;
+      } else if (id === 'low_sodium' && (r.macros?.sodiumMg || 0) >= 400) {
+        reason = `每 100g 含钠 ${r.macros.sodiumMg}mg 偏高，容易引起口渴与次日水肿。`;
+      } else if (pickRisk) {
+        reason = `命中${pickRisk.category}（${pickRisk.hits.slice(0, 2).join('、')}），对该目标负担较明显。`;
+      } else {
+        reason = r.summary;
+      }
+    }
+    return {
+      profileId: id,
+      label: r.profile.label,
+      score: r.score,
+      grade: r.grade,
+      tierLabel: r.tierLabel,
+      headline,
+      reason,
+      report: r
+    };
+  });
+
+  // 综合基准报告以最严/最低分目标为主导，均分略向短板倾斜，真实反映“木桶效应”
+  const sortedByStrict = [...perGoal].sort((a, b) => a.score - b.score);
+  const avgScore = perGoal.reduce((s, g) => s + g.score, 0) / perGoal.length;
+  const minScore = sortedByStrict[0].score;
+  const combinedScore = Math.max(12, Math.min(98, Math.round(avgScore * 0.65 + minScore * 0.35)));
+
+  const base = sortedByStrict[0].report;
+  let grade = 'green';
+  let tierLabel = '非常安心';
+  let verdict = '放心放进购物车';
+  if (combinedScore < 48) {
+    grade = 'red';
+    tierLabel = '建议避雷';
+    verdict = '建议直接放回货架';
+  } else if (combinedScore < 70) {
+    grade = 'yellow';
+    tierLabel = '需留意';
+    verdict = '偶尔解馋，别当日常吃';
+  } else if (combinedScore < 85) {
+    grade = 'green';
+    tierLabel = '还不错';
+    verdict = '整体不错，注意控制份量';
+  }
+
+  return {
+    ...base,
+    score: combinedScore,
+    grade,
+    tierLabel,
+    verdict,
+    goalBreakdowns: perGoal.map(({ report: _r, ...rest }) => rest)
   };
 }

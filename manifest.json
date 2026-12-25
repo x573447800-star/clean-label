@@ -1,22 +1,22 @@
 {
-  "name": "识食 · 轻糖控配料、热量与体重小助手",
+  "name": "识食 · AI 配料透视、热量与体重管理",
   "short_name": "识食",
-  "description": "买零食拍一拍看清隐形糖与成分红黑榜，吃正餐算清大卡，随时记录轻盈体重曲线。",
+  "description": "买零食拍一拍看清多目标评分与配料月牙透视，吃正餐算清大卡，随时记录轻盈体重曲线。",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#F6F7F1",
-  "theme_color": "#557643",
+  "background_color": "#FAFBF9",
+  "theme_color": "#FFFFFF",
   "lang": "zh-CN",
   "icons": [
     {
-      "src": "./apple-touch-icon.png?v=20",
+      "src": "./apple-touch-icon.png?v=21",
       "sizes": "180x180",
       "type": "image/png"
     },
     {
-      "src": "./logo.png?v=20",
+      "src": "./logo.png?v=21",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"

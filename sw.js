@@ -1,5 +1,5 @@
-// 识食 Service Worker v20：清理旧缓存，确保 45° 斜倒牛油果 Logo 即时生效
-const CACHE_NAME = 'shishi-pwa-v20';
+// 识食 Service Worker v21：清理旧缓存，确保 Goodie 极净白瓷骨架版即时生效
+const CACHE_NAME = 'shishi-pwa-v21';
 
 self.addEventListener('install', () => {
   self.skipWaiting();

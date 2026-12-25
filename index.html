@@ -3,46 +3,49 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="theme-color" content="#557643">
+  <meta name="theme-color" content="#FFFFFF">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="识食">
-  <title>识食 · 轻糖控配料、热量与体重记录</title>
-  <link rel="manifest" href="./manifest.json?v=20">
-  <link rel="icon" type="image/png" href="./logo.png?v=20">
-  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=20">
-  <link rel="stylesheet" href="./styles.css?v=20">
+  <title>识食 · AI 配料透视、热量与体重管理</title>
+  <link rel="manifest" href="./manifest.json?v=21">
+  <link rel="icon" type="image/png" href="./logo.png?v=21">
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=21">
+  <link rel="stylesheet" href="./styles.css?v=21">
 </head>
 <body>
+  <!-- 顶部极柔抹茶薄荷 × 暖奶白极光弥散光晕（呼应 Goodie AI 极净纯白氛围） -->
+  <div class="goodie-aura" aria-hidden="true"></div>
+
   <div class="app-shell">
-    <!-- 方案 05 浓郁抹茶拿铁绿头部撞色区（极简去工具按钮，完整适配 iPhone 灵动岛安全区） -->
-    <header class="matcha-hero-header" id="topbar">
+    <!-- 极净白瓷顶栏（去技术连接按钮，完整适配 iPhone 灵动岛安全区） -->
+    <header class="goodie-topbar" id="topbar">
       <div class="header-row">
         <a href="#top" class="brand" aria-label="识食首页">
-          <img class="brand-logo-img" src="./logo.png?v=20" alt="识食 Logo" width="40" height="40">
+          <img class="brand-logo-img" src="./logo.png?v=21" alt="识食 Logo" width="40" height="40">
           <span class="brand-name">识食</span>
         </a>
-      </div>
 
-      <p class="header-tagline" id="headerTagline">买零食拍配料表 · 吃正餐算清大卡</p>
+        <span class="goal-count-chip" id="goalCountChip">已选 2/5 目标</span>
+      </div>
     </header>
 
     <main id="top" class="main-content">
       <!-- ================= 标签页 1：扫配料 ================= -->
       <div id="panelSnack" class="tab-panel" role="tabpanel" aria-labelledby="tabSnack">
-        <!-- 悬浮跨界纯白主卡：5 颗圆形偏好星环环绕中央「拍配料」快门 -->
-        <section class="floating-hero-card snack-orbit-card" aria-labelledby="activeProfileBadge">
+        <!-- Goodie 极净白瓷主卡：多选健康目标五圆星环环绕中央「拍配料」快门 -->
+        <section class="surface-card snack-orbit-card" aria-labelledby="snackHeroTitle">
           <div class="orbit-card-head">
-            <h2 class="orbit-mode-title" id="activeProfileBadge">轻糖控模式</h2>
-            <p class="orbit-mode-sub" id="profileFocusText">严查隐形糖、高热量与反式脂肪，减脂期放心吃</p>
+            <h1 class="hero-card-title" id="snackHeroTitle">你的饮食目标</h1>
+            <p class="orbit-mode-sub" id="profileFocusText">已选：轻糖控 · 润肤选（点击圆球可自由多选）</p>
           </div>
 
-          <!-- 正五边形星环罗盘：5 颗正圆偏好围绕正中央「拍配料」快门 -->
+          <!-- 正五边形星环罗盘：5 颗可多选目标圆球（带抹茶对勾）围绕中央「拍配料」快门 -->
           <div class="orbit-scanner-stage">
             <div class="orbit-ring-track" aria-hidden="true"></div>
 
-            <!-- 5 颗圆形偏好按钮（由 app.js 渲染并同步无障碍状态） -->
-            <div class="orbit-ring-nodes" role="radiogroup" aria-label="饮食偏好" id="profileGroup"></div>
+            <!-- 5 颗可多选圆形偏好按钮 -->
+            <div class="orbit-ring-nodes" role="group" aria-label="多选健康饮食目标" id="profileGroup"></div>
 
             <!-- 正中央抹茶圆形拍照快门图标 -->
             <label class="camera-orb-trigger orbit-center-shutter" for="cameraInput" id="cameraCta" aria-label="拍零食配料表与营养表">
@@ -88,78 +91,109 @@
               <label class="field-label" for="pasteNutrition">营养成分表文字（选填，自动换算大卡）</label>
               <input id="pasteNutrition" class="text-input" type="text" placeholder="例如：能量 2100千焦 蛋白质 6克 钠 520毫克">
             </div>
-            <button type="submit" class="matcha-primary-btn compact-btn">开始解析成分</button>
+            <button type="submit" class="matcha-primary-btn compact-btn">开始 AI 解析</button>
           </form>
 
           <div class="status-banner" id="statusBanner" hidden role="status" aria-live="polite"></div>
         </section>
 
-        <!-- 成分检测报告单 -->
+        <!-- ================= Goodie AI 同款「成分分析结果页」 ================= -->
         <section class="report-section" id="reportSection" hidden aria-labelledby="reportProductName">
-          <div class="report-sheet" id="reportSheet" data-grade="green">
-            <div class="report-hero-row">
-              <div class="score-ring-box" aria-label="成分健康分">
-                <svg class="ring-svg" viewBox="0 0 88 88" aria-hidden="true">
-                  <circle class="ring-bg" cx="44" cy="44" r="36"/>
-                  <circle class="ring-progress" id="reportScoreRing" cx="44" cy="44" r="36" stroke-dasharray="226.2" stroke-dashoffset="0"/>
-                </svg>
-                <div class="ring-center">
-                  <span class="ring-num" id="reportScore">0</span>
-                  <span class="ring-unit">分</span>
+          <div class="goodie-result-stack" id="reportSheet" data-grade="green">
+            <!-- 1) 左图右分核心头卡 + 居中「由识食 AI 评分」信任署名栏 -->
+            <div class="surface-card result-head-card">
+              <div class="goodie-head-row">
+                <div class="result-thumb-box" id="resultThumbBox">
+                  <img id="capturedPreviewImg" alt="拍摄的零食配料表照片" hidden>
+                  <div class="result-thumb-fallback" id="resultThumbFallback" aria-hidden="true">
+                    <img src="./logo.png?v=21" alt="" width="44" height="44">
+                  </div>
+                </div>
+
+                <div class="result-score-col">
+                  <div class="score-inline-row">
+                    <span class="goodie-score-big" id="reportScore">0/100</span>
+                    <span class="goodie-tier-pill" id="reportVerdict">安心选</span>
+                  </div>
+                  <h2 id="reportProductName" class="goodie-product-title"></h2>
+                  <p class="goodie-product-meta" id="reportMeta"></p>
                 </div>
               </div>
 
-              <div class="report-title-col">
-                <h2 id="reportProductName" class="report-product"></h2>
-                <p class="verdict-pill" id="reportVerdict"></p>
-                <p class="report-meta" id="reportMeta"></p>
+              <div class="scored-by-bar">
+                <span class="scored-by-text">由</span>
+                <img class="scored-by-logo" src="./logo.png?v=21" alt="" width="18" height="18">
+                <span class="scored-by-brand">识食 AI</span>
+                <span class="scored-by-text">实时评分</span>
               </div>
             </div>
 
-            <p class="verdict-desc" id="reportSummary"></p>
-
-            <div class="captured-preview" id="capturedPreviewWrap" hidden>
-              <img id="capturedPreviewImg" alt="拍摄的零食配料表照片">
+            <!-- 2) Goodie 同款「你的健康目标」分项小圆环打分卡 -->
+            <div class="surface-card result-block-card">
+              <div class="goodie-card-head">
+                <h3 class="goodie-section-title">
+                  <span class="title-spark" aria-hidden="true">✦</span>
+                  <span>你的健康目标</span>
+                </h3>
+                <span class="goodie-card-sub" id="goalsCountLabel">逐项评分</span>
+              </div>
+              <ul class="goal-breakdown-list" id="goalBreakdownList"></ul>
             </div>
 
-            <div class="report-block" id="tricksBlock" hidden>
-              <h3 class="block-title">抓到的营销小套路</h3>
+            <!-- 3) 抓到的营销小套路（Goodie 左彩边警示白卡） -->
+            <div class="surface-card result-block-card" id="tricksBlock" hidden>
+              <h3 class="goodie-section-title">抓到的营销小套路</h3>
               <ul class="trick-list" id="tricksList"></ul>
             </div>
 
-            <div class="report-block">
-              <h3 class="block-title">热量换算与营养</h3>
+            <!-- 4) Goodie 标志性「月牙色标配料胶囊墙」+ 点击原地展开解释卡 -->
+            <div class="surface-card result-block-card">
+              <div class="goodie-card-head">
+                <h3 class="goodie-section-title" id="risksTitle">配料成分透视</h3>
+                <span class="goodie-card-sub" id="ingredientStatsText"></span>
+              </div>
+
+              <!-- 绿/橙/红左月牙圆胶囊自动换行墙 -->
+              <div class="ing-pill-wall" id="ingredientPillWall" role="listbox" aria-label="配料成分标签"></div>
+
+              <!-- 点击任意一颗胶囊原地展开的白底彩色左边条解析卡 -->
+              <div class="ing-detail-card" id="ingredientDetailCard" data-status="good" hidden>
+                <div class="ing-detail-head">
+                  <strong class="ing-detail-name" id="ingDetailName"></strong>
+                  <span class="ing-detail-cat" id="ingDetailCat"></span>
+                </div>
+                <p class="ing-detail-note" id="ingDetailNote"></p>
+              </div>
+            </div>
+
+            <!-- 5) 热量换算与营养 + 更安心的平替 + 9:16 海报 -->
+            <div class="surface-card result-block-card">
+              <h3 class="goodie-section-title">热量换算与营养</h3>
               <div class="energy-callout" id="energyCallout"></div>
               <dl class="macro-grid" id="macroGrid"></dl>
-            </div>
 
-            <div class="report-block">
-              <h3 class="block-title" id="risksTitle">成分拆解</h3>
-              <ul class="risk-list" id="risksList"></ul>
-            </div>
-
-            <div class="report-block">
-              <h3 class="block-title">更安心的平替方向</h3>
+              <div class="inner-divider"></div>
+              <h3 class="goodie-section-title">更安心的平替方向</h3>
               <ul class="swap-list" id="swapList"></ul>
-            </div>
 
-            <details class="raw-details">
-              <summary>查看完整配料原文</summary>
-              <p class="raw-ingredients" id="rawIngredientsText"></p>
-            </details>
+              <details class="raw-details">
+                <summary>查看完整配料原文</summary>
+                <p class="raw-ingredients" id="rawIngredientsText"></p>
+              </details>
 
-            <div class="report-footer-action">
-              <button type="button" class="matcha-primary-btn" id="generatePosterBtn">
-                生成 9:16 避雷测评海报
-              </button>
+              <div class="report-footer-action">
+                <button type="button" class="matcha-primary-btn" id="generatePosterBtn">
+                  生成 9:16 避雷测评海报
+                </button>
+              </div>
             </div>
           </div>
         </section>
 
-        <!-- 最近记录（有记录才出现） -->
+        <!-- Goodie 第 5 屏同款「按日期分组的历史扫描横向白卡」 -->
         <section class="history-section" id="historySection" hidden aria-labelledby="historyTitle">
           <div class="section-head history-head">
-            <h2 id="historyTitle" class="section-title">最近扫过</h2>
+            <h2 id="historyTitle" class="section-title">历史记录</h2>
             <button type="button" class="subtle-action" id="clearHistoryBtn">清空</button>
           </div>
           <div class="history-card-list" id="historyList"></div>
@@ -168,11 +202,11 @@
 
       <!-- ================= 标签页 2：拍正餐 ================= -->
       <div id="panelMeal" class="tab-panel" role="tabpanel" aria-labelledby="tabMeal" hidden>
-        <section class="floating-hero-card" aria-labelledby="dailyBudgetTitle">
+        <section class="surface-card" aria-labelledby="dailyBudgetTitle">
           <div class="card-summary-row">
             <div class="summary-left">
               <div class="budget-kicker-row">
-                <h2 class="summary-kicker" id="dailyBudgetTitle">今日热量</h2>
+                <h2 class="section-title" id="dailyBudgetTitle">今日热量</h2>
                 <button type="button" class="inline-chip-action" id="editTargetBtn">改目标</button>
               </div>
               <p class="kcal-hero-line">
@@ -265,7 +299,7 @@
 
         <!-- 正餐报告卡片 -->
         <section class="report-section" id="mealReportSection" hidden aria-labelledby="mealReportName">
-          <div class="report-sheet" id="mealReportSheet" data-grade="green">
+          <div class="surface-card report-sheet" id="mealReportSheet" data-grade="green">
             <div class="report-hero-row">
               <div class="score-ring-box" aria-label="本餐热量">
                 <svg class="ring-svg" viewBox="0 0 88 88" aria-hidden="true">
@@ -279,9 +313,9 @@
               </div>
 
               <div class="report-title-col">
-                <h2 id="mealReportName" class="report-product"></h2>
-                <p class="verdict-pill" id="mealVerdict"></p>
-                <p class="report-meta" id="mealReportMeta"></p>
+                <h2 id="mealReportName" class="goodie-product-title"></h2>
+                <p class="goodie-tier-pill" id="mealVerdict"></p>
+                <p class="goodie-product-meta" id="mealReportMeta"></p>
               </div>
             </div>
 
@@ -292,7 +326,7 @@
             </div>
 
             <div class="report-block">
-              <h3 class="block-title">按实际油量和份量微调</h3>
+              <h3 class="goodie-section-title">按实际油量和份量微调</h3>
               <div class="adjust-group">
                 <span class="field-label">烹调油量</span>
                 <div class="segmented-control cols-3" role="radiogroup" aria-label="烹调油量" id="oilLevelGroup"></div>
@@ -304,7 +338,7 @@
             </div>
 
             <div class="report-block">
-              <h3 class="block-title">营养占比与运动换算</h3>
+              <h3 class="goodie-section-title">营养占比与运动换算</h3>
               <div class="macro-bar" id="mealMacroBar" aria-hidden="true">
                 <span class="bar-protein" id="barProtein" style="width: 30%"></span>
                 <span class="bar-carb" id="barCarb" style="width: 45%"></span>
@@ -315,17 +349,17 @@
             </div>
 
             <div class="report-block">
-              <h3 class="block-title">逐菜明细</h3>
+              <h3 class="goodie-section-title">逐菜明细</h3>
               <ul class="dish-list" id="mealDishList"></ul>
             </div>
 
             <div class="report-block" id="mealAlertsBlock" hidden>
-              <h3 class="block-title">贴心提醒</h3>
+              <h3 class="goodie-section-title">贴心提醒</h3>
               <ul class="trick-list" id="mealAlertsList"></ul>
             </div>
 
             <div class="report-block">
-              <h3 class="block-title">怎么吃更轻盈</h3>
+              <h3 class="goodie-section-title">怎么吃更轻盈</h3>
               <ul class="swap-list" id="mealTipsList"></ul>
             </div>
 
@@ -341,10 +375,9 @@
         </section>
       </div>
 
-      <!-- ================= 标签页 3：体重记录 ================= -->
+      <!-- ================= 标签页 3：体重记录（统一 kg） ================= -->
       <div id="panelWeight" class="tab-panel" role="tabpanel" aria-labelledby="tabWeight" hidden>
-        <!-- 悬浮跨界主卡：当前体重、目标差值、快速记一笔与 BMI -->
-        <section class="floating-hero-card" aria-labelledby="weightCardTitle">
+        <section class="surface-card" aria-labelledby="weightCardTitle">
           <div class="weight-top-row">
             <h2 class="section-title" id="weightCardTitle">我的体重</h2>
             <button type="button" class="inline-chip-action weight-goal-btn" id="editWeightGoalBtn">设目标</button>
@@ -360,7 +393,6 @@
             </div>
           </div>
 
-          <!-- 轻巧 BMI 状态条（录入身高与体重后展示） -->
           <div class="bmi-strip" id="bmiStrip" hidden>
             <div class="bmi-strip-head">
               <span class="bmi-label" id="bmiText">BMI --</span>
@@ -375,7 +407,6 @@
             </div>
           </div>
 
-          <!-- 内联目标体重 & 身高设置抽屉 -->
           <form class="target-editor" id="weightGoalForm" hidden>
             <div class="weight-goal-inputs">
               <div class="field-group">
@@ -390,7 +421,6 @@
             <button type="submit" class="matcha-primary-btn compact-btn">保存目标与身高</button>
           </form>
 
-          <!-- 快速记一笔表单 -->
           <form class="weight-log-form" id="weightLogForm">
             <div class="weight-tag-row" role="radiogroup" aria-label="称重时段" id="weightTagGroup">
               <button type="button" class="weight-tag-btn" role="radio" data-tag="晨起空腹" aria-checked="true">晨起空腹</button>
@@ -398,7 +428,7 @@
               <button type="button" class="weight-tag-btn" role="radio" data-tag="睡前" aria-checked="false">睡前</button>
             </div>
             <div class="weight-input-row">
-              <input id="weightValueInput" class="text-input weight-num-input" type="number" inputmode="decimal" step="0.1" min="25" max="200" placeholder="输入体重（kg），例 52.3">
+              <input id="weightValueInput" class="text-input weight-num-input" type="number" inputmode="decimal" step="0.1" min="25" max="200" placeholder="体重（kg），例 52.3">
               <button type="submit" class="matcha-primary-btn compact-btn weight-submit-btn">记一笔</button>
             </div>
           </form>
@@ -406,10 +436,9 @@
           <div class="status-banner" id="weightStatusBanner" hidden role="status" aria-live="polite"></div>
         </section>
 
-        <!-- 近期体重曲线卡片（轻量纯 SVG） -->
-        <section class="report-sheet weight-chart-card" aria-labelledby="weightTrendTitle">
+        <section class="surface-card weight-chart-card" aria-labelledby="weightTrendTitle">
           <div class="weight-card-head">
-            <h3 class="block-title weight-sub-title" id="weightTrendTitle">体重变化趋势</h3>
+            <h3 class="goodie-section-title weight-sub-title" id="weightTrendTitle">体重变化趋势</h3>
             <span class="weight-delta-text" id="weightTrendDelta">暂无曲线</span>
           </div>
           <div class="weight-chart-wrap" id="weightChartWrap">
@@ -417,10 +446,9 @@
           </div>
         </section>
 
-        <!-- 历史体重明细（有记录时展示） -->
-        <section class="report-sheet weight-history-card" id="weightHistoryCard" hidden aria-labelledby="weightHistoryTitle">
+        <section class="surface-card weight-history-card" id="weightHistoryCard" hidden aria-labelledby="weightHistoryTitle">
           <div class="weight-card-head">
-            <h3 class="block-title weight-sub-title" id="weightHistoryTitle">历史记录</h3>
+            <h3 class="goodie-section-title weight-sub-title" id="weightHistoryTitle">历史记录</h3>
             <button type="button" class="subtle-action" id="clearWeightBtn">清空</button>
           </div>
           <ul class="weight-history-list" id="weightHistoryList"></ul>
@@ -446,7 +474,7 @@
     <footer class="app-footer">
       <p>识食 · 成分与热量分析仅供参考</p>
       <p class="version-bar">
-        <span>当前版本 v20</span>
+        <span>当前版本 v21</span>
         <span class="dot-sep" aria-hidden="true">·</span>
         <button type="button" class="subtle-action version-refresh-btn" id="forceUpdateBtn">更新版本</button>
       </p>
@@ -454,7 +482,7 @@
     </footer>
   </div>
 
-  <!-- 方案 05 底部纯白极简三栏 Tab 栏 -->
+  <!-- 底部纯白极简三栏 Tab 栏 -->
   <nav class="bottom-tabbar" aria-label="主模式切换">
     <div class="bottom-tabbar-inner" role="tablist">
       <button type="button" class="tabbar-item" role="tab" id="tabSnack" aria-selected="true" aria-controls="panelSnack">
@@ -487,7 +515,7 @@
   <dialog class="modal-dialog" id="settingsModal" aria-labelledby="settingsModalTitle">
     <div class="modal-surface">
       <div class="modal-header">
-        <h2 id="settingsModalTitle" class="section-title">识食 · 视觉模型设置（v20）</h2>
+        <h2 id="settingsModalTitle" class="section-title">识食 · 视觉模型设置（v21）</h2>
         <button type="button" class="icon-close" id="closeSettingsBtn" aria-label="关闭设置">关闭</button>
       </div>
 
@@ -530,7 +558,7 @@
     </div>
   </dialog>
 
-  <!-- 9:16 抹茶杂志风海报预览弹层 -->
+  <!-- 9:16 避雷与打卡海报预览弹层 -->
   <dialog class="modal-dialog" id="posterModal" aria-labelledby="posterModalTitle">
     <div class="modal-surface">
       <div class="modal-header">
@@ -539,7 +567,7 @@
       </div>
       <p class="modal-lead">长按下方海报即可存相册，直接发小红书或闺蜜群。</p>
       <div class="poster-preview-frame">
-        <img id="posterPreviewImg" alt="生成的 9:16 识食抹茶拿铁风海报">
+        <img id="posterPreviewImg" alt="生成的 9:16 识食海报">
       </div>
       <div class="modal-actions">
         <a id="downloadPosterLink" class="matcha-primary-btn compact-btn" download="识食-饮食报告.png">保存高清海报</a>
@@ -548,6 +576,6 @@
   </dialog>
 
   <canvas id="posterCanvas" width="1080" height="1920" hidden></canvas>
-  <script type="module" src="./app.js?v=20"></script>
+  <script type="module" src="./app.js?v=21"></script>
 </body>
 </html>
