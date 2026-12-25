@@ -1,19 +1,24 @@
 {
-  "name": "识食 · AI 零食配料与正餐热量扫描仪",
+  "name": "识食 · 轻控糖配料与热量小助手",
   "short_name": "识食",
-  "description": "买零食一拍揪出科技狠活，吃正餐一拍算清大卡与三大营养素，自带今日热量圆环与避雷海报。",
+  "description": "买零食拍一拍看清隐形糖与成分红黑榜，吃正餐拍一拍算清大卡与蛋白碳水。",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#0B0D0C",
-  "theme_color": "#0B0D0C",
+  "background_color": "#FAF9F6",
+  "theme_color": "#FAF9F6",
   "lang": "zh-CN",
   "icons": [
     {
-      "src": "./icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
+      "src": "./apple-touch-icon.png?v=11",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "./logo.png?v=11",
+      "sizes": "512x512",
+      "type": "image/png",
       "purpose": "any maskable"
     }
   ]
