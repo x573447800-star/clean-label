@@ -1,6 +1,6 @@
-// 识食 v21 · Goodie AI 极净骨架 × 抹茶薄荷极光三模式 PWA 控制器
-import { PROFILES, evaluateSnack, evaluateSnackMultiGoals } from './shared/gb2760-engine.mjs?v=22';
-import { OIL_LEVELS, PORTION_RATIOS, parseMealFromText, evaluateMeal } from './shared/meal-engine.mjs?v=22';
+// 识食 v23 · Goodie AI 极净骨架 × 抹茶薄荷极光 + 7 天免费试用与会员解锁控制器
+import { PROFILES, evaluateSnack, evaluateSnackMultiGoals } from './shared/gb2760-engine.mjs?v=23';
+import { OIL_LEVELS, PORTION_RATIOS, parseMealFromText, evaluateMeal } from './shared/meal-engine.mjs?v=23';
 import {
   PROVIDER_PRESETS,
   VISION_EXTRACTION_PROMPT,
@@ -8,13 +8,20 @@ import {
   parseNutritionFromText,
   callVisionModel,
   testVisionConnection
-} from './shared/vision-client.mjs?v=22';
+} from './shared/vision-client.mjs?v=23';
+import {
+  MEMBERSHIP_PLANS,
+  createInitialTrialRecord,
+  getMembershipStatus,
+  redeemActivationCode
+} from './shared/trial-engine.mjs?v=23';
 
 const STORAGE_KEY_SETTINGS = 'clean_label_api_settings_v1';
 const STORAGE_KEY_HISTORY = 'clean_label_scan_history_v1';
 const STORAGE_KEY_DAILY = 'clean_label_daily_meals_v1';
 const STORAGE_KEY_WEIGHT = 'shishi_weight_data_v1';
 const STORAGE_KEY_GOALS = 'shishi_selected_goals_v1';
+const STORAGE_KEY_TRIAL = 'shishi_trial_membership_v1';
 
 const RING_CIRC_88 = 226.2; // 2 * PI * 36
 const RING_CIRC_48 = 119.38; // 2 * PI * 19
@@ -138,6 +145,31 @@ function scoreToTier(score) {
   return { tier: 'bad', label: '建议避雷' };
 }
 
+function loadTrialRecord() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_TRIAL);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && Number(parsed.trialStartedAt) > 0) {
+        return {
+          ...createInitialTrialRecord(parsed.trialStartedAt),
+          ...parsed,
+          usedCodes: Array.isArray(parsed.usedCodes) ? parsed.usedCodes : []
+        };
+      }
+    }
+  } catch {
+    // 忽略本地存储异常
+  }
+  const initial = createInitialTrialRecord(Date.now());
+  try {
+    localStorage.setItem(STORAGE_KEY_TRIAL, JSON.stringify(initial));
+  } catch {
+    // 忽略存储限制
+  }
+  return initial;
+}
+
 const initialGoals = loadSelectedGoals();
 
 const state = {
@@ -160,7 +192,9 @@ const state = {
   currentMealImageDataUrl: '',
   daily: loadDailyData(),
   weight: loadWeightData(),
-  weightTag: '晨起空腹'
+  weightTag: '晨起空腹',
+  trial: loadTrialRecord(),
+  selectedPlanId: 'yearly'
 };
 
 const els = {
@@ -282,6 +316,27 @@ const els = {
   clearWeightBtn: document.getElementById('clearWeightBtn'),
   openSettingsFromWeightBtn: document.getElementById('openSettingsFromWeightBtn'),
   weightApiStatusText: document.getElementById('weightApiStatusText'),
+  // 7 天免费试用与识食 Pro 会员解锁元素
+  trialPillBtn: document.getElementById('trialPillBtn'),
+  trialPillText: document.getElementById('trialPillText'),
+  galleryTriggerLabel: document.getElementById('galleryTriggerLabel'),
+  mealCameraCta: document.getElementById('mealCameraCta'),
+  mealGalleryTriggerLabel: document.getElementById('mealGalleryTriggerLabel'),
+  openPaywallFromWeightBtn: document.getElementById('openPaywallFromWeightBtn'),
+  weightTrialStatusText: document.getElementById('weightTrialStatusText'),
+  trialPreviewGroup: document.getElementById('trialPreviewGroup'),
+  paywallModal: document.getElementById('paywallModal'),
+  closePaywallBtn: document.getElementById('closePaywallBtn'),
+  paywallStatusBadge: document.getElementById('paywallStatusBadge'),
+  paywallTitle: document.getElementById('paywallTitle'),
+  paywallSubtitle: document.getElementById('paywallSubtitle'),
+  paywallPlanGrid: document.getElementById('paywallPlanGrid'),
+  paywallUpgradeBtn: document.getElementById('paywallUpgradeBtn'),
+  paywallBuyGuide: document.getElementById('paywallBuyGuide'),
+  buyGuideTitle: document.getElementById('buyGuideTitle'),
+  redeemCodeForm: document.getElementById('redeemCodeForm'),
+  redeemCodeInput: document.getElementById('redeemCodeInput'),
+  redeemStatusBanner: document.getElementById('redeemStatusBanner'),
   // 方案 07 沉浸全屏相机可选增强节点（方案 05 下为 null，零影响）
   headerModePill: document.getElementById('headerModePill'),
   camBackdrop: document.getElementById('camBackdrop'),
@@ -379,6 +434,125 @@ function saveWeightData() {
   } catch {
     // 忽略存储限制
   }
+}
+
+function saveTrialRecord() {
+  try {
+    localStorage.setItem(STORAGE_KEY_TRIAL, JSON.stringify(state.trial));
+  } catch {
+    // 忽略存储限制
+  }
+}
+
+function getCurrentTrialStatus() {
+  return getMembershipStatus(state.trial, Date.now());
+}
+
+function renderPaywallPlans() {
+  if (!els.paywallPlanGrid) return;
+  els.paywallPlanGrid.innerHTML = '';
+  for (const plan of MEMBERSHIP_PLANS) {
+    const isSelected = plan.id === state.selectedPlanId;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'plan-card';
+    btn.role = 'radio';
+    btn.setAttribute('aria-checked', String(isSelected));
+    btn.innerHTML = `
+      ${plan.badge ? `<span class="plan-badge">${plan.badge}</span>` : ''}
+      <span class="plan-name">${plan.name}</span>
+      <span class="plan-price-row">
+        <strong class="plan-price">${plan.priceText}</strong>
+        <span class="plan-unit">${plan.unitText}</span>
+      </span>
+      <span class="plan-sub">${plan.subText}</span>
+    `;
+    btn.addEventListener('click', () => {
+      state.selectedPlanId = plan.id;
+      renderPaywallPlans();
+      updatePaywallCtaText();
+    });
+    els.paywallPlanGrid.appendChild(btn);
+  }
+  updatePaywallCtaText();
+}
+
+function updatePaywallCtaText() {
+  const plan = MEMBERSHIP_PLANS.find((p) => p.id === state.selectedPlanId) || MEMBERSHIP_PLANS[1];
+  const st = getCurrentTrialStatus();
+  if (els.paywallUpgradeBtn) {
+    els.paywallUpgradeBtn.textContent =
+      st.state === 'active_pro' && st.isLifetime
+        ? '已解锁识食 Pro 永久会员'
+        : `立即解锁 · ${plan.name} ${plan.priceText}`;
+  }
+  if (els.buyGuideTitle) {
+    els.buyGuideTitle.textContent = `获取「识食 Pro ${plan.name}（${plan.priceText}）」专属激活码`;
+  }
+}
+
+function renderTrialUi() {
+  const st = getCurrentTrialStatus();
+  const visualState = st.state === 'trial_active' && st.isEndingSoon ? 'ending_soon' : st.state;
+
+  if (els.trialPillBtn && els.trialPillText) {
+    els.trialPillBtn.dataset.state = visualState;
+    els.trialPillText.textContent = st.pillLabel;
+  }
+
+  if (els.weightTrialStatusText) {
+    els.weightTrialStatusText.textContent = st.shortLabel;
+    els.weightTrialStatusText.classList.toggle('is-ready', st.canUsePro);
+  }
+
+  if (els.paywallStatusBadge) {
+    els.paywallStatusBadge.dataset.state = visualState;
+    els.paywallStatusBadge.textContent = st.shortLabel;
+  }
+
+  if (els.paywallTitle && els.paywallSubtitle) {
+    if (st.state === 'active_pro') {
+      els.paywallTitle.textContent = '感谢成为识食 Pro 会员';
+      els.paywallSubtitle.textContent = st.isLifetime
+        ? '你的终身 Pro 权益已生效，随时畅享全功能'
+        : `当前方案：${st.planName}，有效期至 ${st.expiresAtText}`;
+    } else if (st.state === 'trial_expired') {
+      els.paywallTitle.textContent = '7 天免费试用已结束';
+      els.paywallSubtitle.textContent = '解锁识食 Pro，继续使用 AI 拍照识图与 9:16 测评海报';
+    } else {
+      els.paywallTitle.textContent = '识食 Pro · 7 天免费试用';
+      els.paywallSubtitle.textContent = `当前免费体验全功能中（有效期至 ${st.expiresAtText}），随时可提前升级`;
+    }
+  }
+
+  if (els.trialPreviewGroup) {
+    const activeOv = state.trial.previewOverride || 'none';
+    els.trialPreviewGroup.querySelectorAll('.preset-chip').forEach((chip) => {
+      chip.classList.toggle('is-active', chip.dataset.override === activeOv);
+    });
+  }
+
+  updatePaywallCtaText();
+}
+
+function openPaywallModal(triggerHint = '') {
+  renderTrialUi();
+  renderPaywallPlans();
+  if (els.paywallBuyGuide) els.paywallBuyGuide.hidden = true;
+  if (els.redeemStatusBanner) {
+    if (triggerHint) showBanner(els.redeemStatusBanner, triggerHint, true);
+    else showBanner(els.redeemStatusBanner, '');
+  }
+  if (els.paywallModal && !els.paywallModal.open) {
+    els.paywallModal.showModal();
+  }
+}
+
+function requireProAccess(featureLabel = 'AI 拍照识图') {
+  const st = getCurrentTrialStatus();
+  if (st.canUsePro) return true;
+  openPaywallModal(`7 天免费试用已结束，激活识食 Pro 即可继续使用「${featureLabel}」。`);
+  return false;
 }
 
 function updateApiStatusUi() {
@@ -1023,6 +1197,11 @@ async function waitForPageActive() {
 
 async function handleSnackImagePicked(file) {
   if (!file) return;
+  if (!requireProAccess('拍配料识图')) {
+    els.cameraInput.value = '';
+    els.galleryInput.value = '';
+    return;
+  }
   showBanner(els.statusBanner, '正在压缩照片并准备读取配料表...');
   try {
     const compressedUrl = await compressImageFile(file);
@@ -1108,6 +1287,11 @@ async function handleSnackImagePicked(file) {
 
 async function handleMealImagePicked(file) {
   if (!file) return;
+  if (!requireProAccess('拍正餐估大卡')) {
+    els.mealCameraInput.value = '';
+    els.mealGalleryInput.value = '';
+    return;
+  }
   showBanner(els.mealStatusBanner, '正在压缩餐食照片并准备估算热量...');
   try {
     const compressedUrl = await compressImageFile(file);
@@ -2197,6 +2381,7 @@ els.clearKeyBtn.addEventListener('click', () => {
 
 els.generatePosterBtn.addEventListener('click', async () => {
   if (!state.currentReport) return;
+  if (!requireProAccess('生成 9:16 避雷测评海报')) return;
   const pngUrl = await renderSnackPoster(state.currentReport);
   els.posterModalTitle.textContent = '识食 · 红黑榜避雷海报';
   els.posterPreviewImg.src = pngUrl;
@@ -2207,6 +2392,7 @@ els.generatePosterBtn.addEventListener('click', async () => {
 
 els.generateMealPosterBtn.addEventListener('click', async () => {
   if (!state.currentMealReport) return;
+  if (!requireProAccess('生成 9:16 饮食打卡海报')) return;
   const pngUrl = await renderMealPoster(state.currentMealReport);
   els.posterModalTitle.textContent = '识食 · 今日饮食打卡海报';
   els.posterPreviewImg.src = pngUrl;
@@ -2214,6 +2400,66 @@ els.generateMealPosterBtn.addEventListener('click', async () => {
   els.downloadPosterLink.download = `识食-餐食-${state.currentMealReport.mealName.slice(0, 10)}.png`;
   els.posterModal.showModal();
 });
+
+// 7 天免费试用与会员解锁事件绑定（到期前先拦截点击，避免无谓唤起系统相机）
+const interceptIfExpired = (label) => (e) => {
+  if (!getCurrentTrialStatus().canUsePro) {
+    e.preventDefault();
+    requireProAccess(label);
+  }
+};
+if (els.cameraCta) els.cameraCta.addEventListener('click', interceptIfExpired('拍配料识图'));
+if (els.cameraInput) els.cameraInput.addEventListener('click', interceptIfExpired('拍配料识图'));
+if (els.galleryTriggerLabel) els.galleryTriggerLabel.addEventListener('click', interceptIfExpired('相册选图扫配料'));
+if (els.galleryInput) els.galleryInput.addEventListener('click', interceptIfExpired('相册选图扫配料'));
+if (els.mealCameraCta) els.mealCameraCta.addEventListener('click', interceptIfExpired('拍正餐估大卡'));
+if (els.mealCameraInput) els.mealCameraInput.addEventListener('click', interceptIfExpired('拍正餐估大卡'));
+if (els.mealGalleryTriggerLabel) els.mealGalleryTriggerLabel.addEventListener('click', interceptIfExpired('相册选图拍正餐'));
+if (els.mealGalleryInput) els.mealGalleryInput.addEventListener('click', interceptIfExpired('相册选图拍正餐'));
+
+if (els.trialPillBtn) els.trialPillBtn.addEventListener('click', () => openPaywallModal());
+if (els.openPaywallFromWeightBtn) els.openPaywallFromWeightBtn.addEventListener('click', () => openPaywallModal());
+if (els.closePaywallBtn) els.closePaywallBtn.addEventListener('click', () => els.paywallModal.close());
+
+if (els.paywallUpgradeBtn) {
+  els.paywallUpgradeBtn.addEventListener('click', () => {
+    if (els.paywallBuyGuide) els.paywallBuyGuide.hidden = false;
+    if (els.redeemCodeInput) els.redeemCodeInput.focus();
+  });
+}
+
+if (els.redeemCodeForm) {
+  els.redeemCodeForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const raw = els.redeemCodeInput.value.trim();
+    if (!raw) {
+      showBanner(els.redeemStatusBanner, '请先粘贴或输入专属激活码（如 SS-Y-XXXX-XXXX）。', true);
+      return;
+    }
+    const res = redeemActivationCode(state.trial, raw, Date.now());
+    if (!res.ok) {
+      showBanner(els.redeemStatusBanner, res.error, true);
+      return;
+    }
+    state.trial = res.record;
+    saveTrialRecord();
+    els.redeemCodeInput.value = '';
+    if (els.paywallBuyGuide) els.paywallBuyGuide.hidden = true;
+    renderTrialUi();
+    showBanner(els.redeemStatusBanner, res.message, false);
+  });
+}
+
+if (els.trialPreviewGroup) {
+  els.trialPreviewGroup.querySelectorAll('.preset-chip').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      state.trial.previewOverride = chip.dataset.override || 'none';
+      saveTrialRecord();
+      renderTrialUi();
+      showBanner(els.settingsTestBanner, `已切换试用预览态：${chip.textContent}（关闭设置即可查看界面效果）。`);
+    });
+  });
+}
 
 els.closePosterBtn.addEventListener('click', () => els.posterModal.close());
 
@@ -2247,7 +2493,7 @@ if (els.forceUpdateBtn) {
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js?v=22').catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=23').catch(() => {});
   });
 }
 
@@ -2316,5 +2562,7 @@ renderProfiles();
 renderHistory();
 renderDailyBudget();
 renderWeightModule();
+renderPaywallPlans();
+renderTrialUi();
 syncScheme07Chrome();
 initConfig();

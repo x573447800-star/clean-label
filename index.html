@@ -8,10 +8,10 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="识食">
   <title>识食 · AI 配料透视、热量与体重管理</title>
-  <link rel="manifest" href="./manifest.json?v=22">
-  <link rel="icon" type="image/png" href="./logo.png?v=22">
-  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=22">
-  <link rel="stylesheet" href="./styles.css?v=22">
+  <link rel="manifest" href="./manifest.json?v=23">
+  <link rel="icon" type="image/png" href="./logo.png?v=23">
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=23">
+  <link rel="stylesheet" href="./styles.css?v=23">
 </head>
 <body>
   <!-- 顶部极柔抹茶薄荷 × 暖奶白极光弥散光晕（呼应 Goodie AI 极净纯白氛围） -->
@@ -22,7 +22,7 @@
     <header class="goodie-topbar" id="topbar">
       <div class="header-row">
         <a href="#top" class="brand" aria-label="识食首页">
-          <img class="brand-logo-img" src="./logo.png?v=22" alt="识食 Logo" width="40" height="40">
+          <img class="brand-logo-img" src="./logo.png?v=23" alt="识食 Logo" width="40" height="40">
           <span class="brand-name">识食</span>
         </a>
 
@@ -66,10 +66,19 @@
           <input id="galleryInput" class="sr-only" type="file" accept="image/*">
 
           <div class="card-sub-links">
-            <label for="galleryInput" class="subtle-action">从相册选图</label>
+            <label for="galleryInput" class="subtle-action" id="galleryTriggerLabel">从相册选图</label>
             <span class="dot-sep" aria-hidden="true">·</span>
             <button type="button" class="subtle-action" id="toggleTextModeBtn" aria-expanded="false">
               粘贴文字查
+            </button>
+          </div>
+
+          <!-- 极简克制的 7 天免费试用 / 会员状态轻胶囊 -->
+          <div class="trial-pill-wrap">
+            <button type="button" class="trial-status-pill" id="trialPillBtn" data-state="trial_active">
+              <span class="trial-spark" aria-hidden="true">✦</span>
+              <span id="trialPillText">7 天免费试用中 · 剩余 7 天</span>
+              <span class="trial-arrow" aria-hidden="true">›</span>
             </button>
           </div>
 
@@ -106,7 +115,7 @@
                 <div class="result-thumb-box" id="resultThumbBox">
                   <img id="capturedPreviewImg" alt="拍摄的零食配料表照片" hidden>
                   <div class="result-thumb-fallback" id="resultThumbFallback" aria-hidden="true">
-                    <img src="./logo.png?v=22" alt="" width="44" height="44">
+                    <img src="./logo.png?v=23" alt="" width="44" height="44">
                   </div>
                 </div>
 
@@ -122,7 +131,7 @@
 
               <div class="scored-by-bar">
                 <span class="scored-by-text">由</span>
-                <img class="scored-by-logo" src="./logo.png?v=22" alt="" width="18" height="18">
+                <img class="scored-by-logo" src="./logo.png?v=23" alt="" width="18" height="18">
                 <span class="scored-by-brand">识食 AI</span>
                 <span class="scored-by-text">实时评分</span>
               </div>
@@ -256,7 +265,7 @@
           </form>
 
           <div class="camera-icon-stage">
-            <label class="camera-orb-trigger" for="mealCameraInput" aria-label="拍正餐计算热量">
+            <label class="camera-orb-trigger" for="mealCameraInput" id="mealCameraCta" aria-label="拍正餐计算热量">
               <span class="camera-orb-halo">
                 <span class="camera-orb-core">
                   <svg class="camera-orb-svg" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -274,7 +283,7 @@
           <input id="mealGalleryInput" class="sr-only" type="file" accept="image/*">
 
           <div class="card-sub-links">
-            <label for="mealGalleryInput" class="subtle-action">相册选图</label>
+            <label for="mealGalleryInput" class="subtle-action" id="mealGalleryTriggerLabel">相册选图</label>
             <span class="dot-sep" aria-hidden="true">·</span>
             <button type="button" class="subtle-action" id="toggleMealTextBtn" aria-expanded="false">
               输菜名算热量
@@ -454,6 +463,20 @@
           <ul class="weight-history-list" id="weightHistoryList"></ul>
         </section>
 
+        <!-- 我的会员与 7 天试用入口行 -->
+        <button type="button" class="settings-row-card" id="openPaywallFromWeightBtn" aria-label="我的会员与 7 天免费试用">
+          <span class="settings-row-left">
+            <svg class="settings-row-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3l2.6 5.3 5.9.8-4.2 4.1 1 5.8L12 16.3 6.7 19l1-5.8-4.2-4.1 5.9-.8L12 3z"/>
+            </svg>
+            <span class="settings-row-title">识食 Pro 会员</span>
+          </span>
+          <span class="settings-row-right">
+            <span class="settings-row-status is-ready" id="weightTrialStatusText">免费试用 · 剩 7 天</span>
+            <span class="settings-row-arrow" aria-hidden="true">›</span>
+          </span>
+        </button>
+
         <!-- 低调收纳的视觉模型与 API Key 设置行 -->
         <button type="button" class="settings-row-card" id="openSettingsFromWeightBtn" aria-label="视觉模型与 API Key 设置">
           <span class="settings-row-left">
@@ -474,7 +497,7 @@
     <footer class="app-footer">
       <p>识食 · 成分与热量分析仅供参考</p>
       <p class="version-bar">
-        <span>当前版本 v22</span>
+        <span>当前版本 v23</span>
         <span class="dot-sep" aria-hidden="true">·</span>
         <button type="button" class="subtle-action version-refresh-btn" id="forceUpdateBtn">更新版本</button>
       </p>
@@ -515,7 +538,7 @@
   <dialog class="modal-dialog" id="settingsModal" aria-labelledby="settingsModalTitle">
     <div class="modal-surface">
       <div class="modal-header">
-        <h2 id="settingsModalTitle" class="section-title">识食 · 视觉模型设置（v22）</h2>
+        <h2 id="settingsModalTitle" class="section-title">识食 · 视觉模型设置（v23）</h2>
         <button type="button" class="icon-close" id="closeSettingsBtn" aria-label="关闭设置">关闭</button>
       </div>
 
@@ -555,6 +578,72 @@
           <div class="status-banner" id="settingsTestBanner" hidden role="status" aria-live="polite"></div>
         </div>
       </form>
+
+      <!-- 开发者/运营自测开关：一键预览 7 天试用各个阶段的页面效果 -->
+      <details class="trial-preview-details">
+        <summary>试用期状态预览（仅本机演示用）</summary>
+        <p class="field-hint">切换后可立刻验收首页提示条与到期解锁弹窗，测完点「真实状态」还原。</p>
+        <div class="preview-chip-grid" id="trialPreviewGroup">
+          <button type="button" class="preset-chip" data-override="none">真实状态</button>
+          <button type="button" class="preset-chip" data-override="trial_day1">试用第 1 天</button>
+          <button type="button" class="preset-chip" data-override="trial_last_day">仅剩 1 天</button>
+          <button type="button" class="preset-chip" data-override="expired">已到期锁屏</button>
+          <button type="button" class="preset-chip" data-override="pro_yearly">已开通年卡</button>
+        </div>
+      </details>
+    </div>
+  </dialog>
+
+  <!-- 识食 Pro · 7 天免费试用与会员解锁弹层 -->
+  <dialog class="modal-dialog paywall-dialog" id="paywallModal" aria-labelledby="paywallTitle">
+    <div class="modal-surface paywall-surface">
+      <div class="paywall-top-glow" aria-hidden="true"></div>
+      <div class="modal-header paywall-header">
+        <span class="paywall-badge" id="paywallStatusBadge">7 天免费试用中</span>
+        <button type="button" class="icon-close" id="closePaywallBtn" aria-label="关闭会员弹层">关闭</button>
+      </div>
+
+      <div class="paywall-hero">
+        <img class="paywall-logo" src="./logo.png?v=23" alt="识食 Logo" width="52" height="52">
+        <h2 class="paywall-title" id="paywallTitle">解锁识食 Pro</h2>
+        <p class="paywall-subtitle" id="paywallSubtitle">新用户专享 7 天全功能免费试用，到期后再按需选择</p>
+      </div>
+
+      <ul class="paywall-perks">
+        <li><span class="perk-check" aria-hidden="true">✓</span><span>无限 AI 拍照扫配料，秒抓「伪 0 蔗糖」与隐形添加剂</span></li>
+        <li><span class="perk-check" aria-hidden="true">✓</span><span>拍正餐一键估大卡，精准拆分蛋白质 / 碳水 / 脂肪</span></li>
+        <li><span class="perk-check" aria-hidden="true">✓</span><span>多目标健康小圆环 + 绿/橙/红月牙配料逐项白话解读</span></li>
+        <li><span class="perk-check" aria-hidden="true">✓</span><span>无限导出 9:16 避雷测评与每日饮食打卡海报</span></li>
+      </ul>
+
+      <!-- 3 档极简价目卡（月卡 ¥9.9 / 年卡 ¥39 主推 / 永久 ¥69） -->
+      <div class="plan-grid" role="radiogroup" aria-label="选择识食 Pro 方案" id="paywallPlanGrid"></div>
+
+      <button type="button" class="matcha-primary-btn paywall-cta-btn" id="paywallUpgradeBtn">
+        立即解锁 · 年卡 ¥39
+      </button>
+
+      <!-- 温和透明的自助开通指引（点主按钮展开） -->
+      <div class="paywall-buy-guide" id="paywallBuyGuide" hidden>
+        <p class="buy-guide-title" id="buyGuideTitle">如何获取专属激活码？</p>
+        <p class="buy-guide-desc">
+          当前为轻量化自助开通：通过微信或小红书联系主理人支付对应套餐金额，1 分钟内获取专属激活码，在下方输入即可立刻永久生效。
+        </p>
+      </div>
+
+      <!-- 激活码核销区 -->
+      <form class="redeem-form" id="redeemCodeForm">
+        <label class="field-label" for="redeemCodeInput">已有专属激活码</label>
+        <div class="redeem-input-row">
+          <input id="redeemCodeInput" class="text-input redeem-input" type="text" autocomplete="off" autocapitalize="characters" placeholder="如 SS-Y-XXXX-XXXX">
+          <button type="submit" class="redeem-submit-btn">激活</button>
+        </div>
+        <div class="status-banner" id="redeemStatusBanner" hidden role="status" aria-live="polite"></div>
+      </form>
+
+      <p class="paywall-footnote">
+        放心使用：即便 7 天试用结束，你的历史扫描记录、体重记录（kg）和粘贴文字查仍永久免费保留。
+      </p>
     </div>
   </dialog>
 
@@ -576,6 +665,6 @@
   </dialog>
 
   <canvas id="posterCanvas" width="1080" height="1920" hidden></canvas>
-  <script type="module" src="./app.js?v=22"></script>
+  <script type="module" src="./app.js?v=23"></script>
 </body>
 </html>

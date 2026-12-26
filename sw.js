@@ -1,5 +1,5 @@
-// 识食 Service Worker v22：清理旧缓存，确保扫配料放大圆形星环版即时生效
-const CACHE_NAME = 'shishi-pwa-v22';
+// 识食 Service Worker v23：清理旧缓存，确保 7 天免费试用与会员解锁版即时生效
+const CACHE_NAME = 'shishi-pwa-v23';
 
 self.addEventListener('install', () => {
   self.skipWaiting();
