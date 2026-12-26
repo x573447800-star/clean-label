@@ -16,25 +16,25 @@ export const MEMBERSHIP_PLANS = [
     recommended: false
   },
   {
+    id: 'quarterly',
+    codePrefix: 'Q',
+    name: '季卡',
+    priceText: '¥19.9',
+    unitText: '/季',
+    subText: '约 ¥6.6/月',
+    days: 90,
+    recommended: false
+  },
+  {
     id: 'yearly',
     codePrefix: 'Y',
     name: '年卡',
-    priceText: '¥39',
+    priceText: '¥49.9',
     unitText: '/年',
-    subText: '约 ¥3.25/月',
+    subText: '约 ¥4.2/月',
     badge: '最划算',
     days: 365,
     recommended: true
-  },
-  {
-    id: 'lifetime',
-    codePrefix: 'L',
-    name: '永久',
-    priceText: '¥69',
-    unitText: '/终身',
-    subText: '买断 · 后续全免',
-    days: 0,
-    recommended: false
   }
 ];
 
@@ -66,12 +66,12 @@ function computeChecksum4(prefix, serial) {
 }
 
 /**
- * 生成合法的识食 Pro 激活码（格式：SS-M/Y/L-XXXX-CCCC）
+ * 生成合法的识食 Pro 激活码（格式：SS-M/Q/Y-XXXX-CCCC）
  */
 export function generateActivationCode(planType = 'Y', serialRaw = '') {
   const prefix = String(planType || 'Y').trim().toUpperCase();
-  if (!['M', 'Y', 'L'].includes(prefix)) {
-    throw new Error('planType 仅支持 M（月卡）/ Y（年卡）/ L（永久）');
+  if (!['M', 'Q', 'Y'].includes(prefix)) {
+    throw new Error('planType 仅支持 M（月卡）/ Q（季卡）/ Y（年卡）');
   }
   let serial = String(serialRaw || '').trim().toUpperCase().replace(/[^0-9A-Z]/g, '');
   if (serial.length < 4) {
@@ -93,9 +93,9 @@ export function verifyActivationCode(rawInput = '') {
     .trim()
     .toUpperCase()
     .replace(/[\s_—–]+/g, '-');
-  const match = normalized.match(/^SS-([MYL])-([0-9A-Z]{4})-([0-9A-Z]{4})$/);
+  const match = normalized.match(/^SS-([MQY])-([0-9A-Z]{4})-([0-9A-Z]{4})$/);
   if (!match) {
-    return { valid: false, error: '激活码格式不对，应为 SS-Y-XXXX-XXXX（区分横杠或空格均可）' };
+    return { valid: false, error: '激活码格式不对，应为 SS-M/Q/Y-XXXX-XXXX（月卡/季卡/年卡）' };
   }
   const [, prefix, serial, check] = match;
   const expected = computeChecksum4(prefix, serial);
@@ -116,8 +116,8 @@ export function verifyActivationCode(rawInput = '') {
 export function createInitialTrialRecord(nowMs = Date.now()) {
   return {
     trialStartedAt: nowMs,
-    proPlanId: null, // 'monthly' | 'yearly' | 'lifetime'
-    proExpiresAt: null, // number | null (null 且 proPlanId==='lifetime' 表示永久)
+    proPlanId: null, // 'monthly' | 'quarterly' | 'yearly'
+    proExpiresAt: null, // number | null
     usedCodes: [],
     previewOverride: 'none' // 仅供本地测试：'none' | 'trial_day1' | 'trial_last_day' | 'expired' | 'pro_yearly'
   };
@@ -289,17 +289,6 @@ export function redeemActivationCode(record, rawCode, nowMs = Date.now()) {
   usedCodes.push(check.code);
   safe.usedCodes = usedCodes;
   safe.previewOverride = 'none';
-
-  if (plan.id === 'lifetime') {
-    safe.proPlanId = 'lifetime';
-    safe.proExpiresAt = null;
-    return {
-      ok: true,
-      message: '激活成功！已解锁识食 Pro 永久会员，全功能终身畅享。',
-      plan,
-      record: safe
-    };
-  }
 
   // 若原已有未过期会员则在原到期时间上叠加天数，否则从当前时间起算
   const baseTs = Number(safe.proExpiresAt) > nowMs ? Number(safe.proExpiresAt) : nowMs;

@@ -1402,7 +1402,7 @@ select:focus-visible {
   border: 1.5px solid var(--border-hairline);
   border-radius: var(--radius-md);
   background: #ffffff;
-  padding: 14px 6px 12px;
+  padding: 14px 4px 12px;
   text-align: center;
   cursor: pointer;
   font-family: inherit;
@@ -1446,12 +1446,14 @@ select:focus-visible {
 .plan-price-row {
   display: inline-flex;
   align-items: baseline;
+  justify-content: center;
   gap: 1px;
   margin-top: 2px;
+  white-space: nowrap;
 }
 
 .plan-price {
-  font-size: 1.375rem;
+  font-size: clamp(1.06rem, 4.5vw, 1.22rem);
   font-weight: 800;
   letter-spacing: -0.03em;
   color: var(--text-primary);

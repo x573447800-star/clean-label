@@ -1,6 +1,6 @@
-// 识食 v23 · Goodie AI 极净骨架 × 抹茶薄荷极光 + 7 天免费试用与会员解锁控制器
-import { PROFILES, evaluateSnack, evaluateSnackMultiGoals } from './shared/gb2760-engine.mjs?v=23';
-import { OIL_LEVELS, PORTION_RATIOS, parseMealFromText, evaluateMeal } from './shared/meal-engine.mjs?v=23';
+// 识食 v24 · Goodie AI 极净骨架 × 抹茶薄荷极光 + 7 天免费试用与月/季/年卡会员解锁控制器
+import { PROFILES, evaluateSnack, evaluateSnackMultiGoals } from './shared/gb2760-engine.mjs?v=24';
+import { OIL_LEVELS, PORTION_RATIOS, parseMealFromText, evaluateMeal } from './shared/meal-engine.mjs?v=24';
 import {
   PROVIDER_PRESETS,
   VISION_EXTRACTION_PROMPT,
@@ -8,13 +8,13 @@ import {
   parseNutritionFromText,
   callVisionModel,
   testVisionConnection
-} from './shared/vision-client.mjs?v=23';
+} from './shared/vision-client.mjs?v=24';
 import {
   MEMBERSHIP_PLANS,
   createInitialTrialRecord,
   getMembershipStatus,
   redeemActivationCode
-} from './shared/trial-engine.mjs?v=23';
+} from './shared/trial-engine.mjs?v=24';
 
 const STORAGE_KEY_SETTINGS = 'clean_label_api_settings_v1';
 const STORAGE_KEY_HISTORY = 'clean_label_scan_history_v1';
@@ -478,12 +478,15 @@ function renderPaywallPlans() {
 }
 
 function updatePaywallCtaText() {
-  const plan = MEMBERSHIP_PLANS.find((p) => p.id === state.selectedPlanId) || MEMBERSHIP_PLANS[1];
+  const plan =
+    MEMBERSHIP_PLANS.find((p) => p.id === state.selectedPlanId) ||
+    MEMBERSHIP_PLANS.find((p) => p.recommended) ||
+    MEMBERSHIP_PLANS[MEMBERSHIP_PLANS.length - 1];
   const st = getCurrentTrialStatus();
   if (els.paywallUpgradeBtn) {
     els.paywallUpgradeBtn.textContent =
-      st.state === 'active_pro' && st.isLifetime
-        ? '已解锁识食 Pro 永久会员'
+      st.state === 'active_pro'
+        ? `续费叠加 · ${plan.name} ${plan.priceText}`
         : `立即解锁 · ${plan.name} ${plan.priceText}`;
   }
   if (els.buyGuideTitle) {
@@ -2493,7 +2496,7 @@ if (els.forceUpdateBtn) {
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js?v=23').catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=24').catch(() => {});
   });
 }
 
