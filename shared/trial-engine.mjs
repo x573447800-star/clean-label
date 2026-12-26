@@ -39,7 +39,8 @@ export const MEMBERSHIP_PLANS = [
 ];
 
 const CODE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
-const SIGN_SALT = 'SHISHI-PRO-2026-V1-MATCHA';
+// v25 轮换签名盐值（此前 V1 签发的所有历史测试/库存激活码均已彻底物理作废）
+const SIGN_SALT = 'SHISHI-PRO-2026-V2-QUARTER';
 
 /**
  * 确定性 4 位离线校验签名（FNV-1a 双轮混淆）

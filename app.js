@@ -1,6 +1,6 @@
-// 识食 v24 · Goodie AI 极净骨架 × 抹茶薄荷极光 + 7 天免费试用与月/季/年卡会员解锁控制器
-import { PROFILES, evaluateSnack, evaluateSnackMultiGoals } from './shared/gb2760-engine.mjs?v=24';
-import { OIL_LEVELS, PORTION_RATIOS, parseMealFromText, evaluateMeal } from './shared/meal-engine.mjs?v=24';
+// 识食 v25 · Goodie AI 极净骨架 × 抹茶薄荷极光 + 7 天免费试用与月/季/年卡会员解锁控制器
+import { PROFILES, evaluateSnack, evaluateSnackMultiGoals } from './shared/gb2760-engine.mjs?v=25';
+import { OIL_LEVELS, PORTION_RATIOS, parseMealFromText, evaluateMeal } from './shared/meal-engine.mjs?v=25';
 import {
   PROVIDER_PRESETS,
   VISION_EXTRACTION_PROMPT,
@@ -8,13 +8,13 @@ import {
   parseNutritionFromText,
   callVisionModel,
   testVisionConnection
-} from './shared/vision-client.mjs?v=24';
+} from './shared/vision-client.mjs?v=25';
 import {
   MEMBERSHIP_PLANS,
   createInitialTrialRecord,
   getMembershipStatus,
   redeemActivationCode
-} from './shared/trial-engine.mjs?v=24';
+} from './shared/trial-engine.mjs?v=25';
 
 const STORAGE_KEY_SETTINGS = 'clean_label_api_settings_v1';
 const STORAGE_KEY_HISTORY = 'clean_label_scan_history_v1';
@@ -2496,7 +2496,7 @@ if (els.forceUpdateBtn) {
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js?v=24').catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=25').catch(() => {});
   });
 }
 

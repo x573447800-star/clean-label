@@ -1,5 +1,5 @@
-// 识食 Service Worker v24：清理旧缓存，确保月/季/年卡（¥9.9/¥19.9/¥49.9）新版即时生效
-const CACHE_NAME = 'shishi-pwa-v24';
+// 识食 Service Worker v25：清理旧缓存，确保 V2 新批次防伪激活码算法即时生效
+const CACHE_NAME = 'shishi-pwa-v25';
 
 self.addEventListener('install', () => {
   self.skipWaiting();
