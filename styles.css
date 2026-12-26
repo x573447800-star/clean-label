@@ -215,13 +215,14 @@ select:focus-visible {
   overflow-wrap: anywhere;
 }
 
-/* ================= 扫配料：Goodie 多选目标 × 正五边形星环拍照罗盘 ================= */
+/* ================= 扫配料：Goodie 多选目标 × 正五边形星环拍照罗盘（放大饱满版） ================= */
 .snack-orbit-card {
-  padding-top: 20px;
+  padding: 20px 12px 18px;
 }
 
 .orbit-card-head {
   text-align: center;
+  padding: 0 6px;
 }
 
 .hero-card-title {
@@ -241,21 +242,21 @@ select:focus-visible {
 
 .orbit-scanner-stage {
   position: relative;
-  width: min(296px, 100%);
+  width: min(326px, 100%);
   aspect-ratio: 1 / 1;
-  margin: 14px auto 6px;
+  margin: 14px auto 8px;
 }
 
 .orbit-ring-track {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 73.6%;
-  height: 73.6%;
+  width: 74.8%;
+  height: 74.8%;
   border-radius: 50%;
   transform: translate(-50%, -50%);
-  border: 1.25px dashed rgba(93, 143, 73, 0.25);
-  background: radial-gradient(circle, rgba(132, 196, 106, 0.06) 0%, rgba(132, 196, 106, 0.015) 60%, transparent 72%);
+  border: 1.35px dashed rgba(93, 143, 73, 0.28);
+  background: radial-gradient(circle, rgba(132, 196, 106, 0.065) 0%, rgba(132, 196, 106, 0.015) 60%, transparent 72%);
   pointer-events: none;
 }
 
@@ -264,20 +265,20 @@ select:focus-visible {
   inset: 0;
 }
 
-/* 5 颗正圆多选偏好按钮（含 Goodie 同款右上角实心圆对勾） */
+/* 5 颗放大版正圆多选偏好按钮（76×76px，饱满易点、含右上角实心圆对勾） */
 .orbit-node {
   appearance: none;
   position: absolute;
-  width: 64px;
-  height: 64px;
+  width: 76px;
+  height: 76px;
   border-radius: 50%;
   border: 1.5px solid var(--border-hairline);
   background: #ffffff;
   color: var(--text-secondary);
   font-family: inherit;
-  font-size: var(--text-sm);
+  font-size: var(--text-body);
   font-weight: 700;
-  line-height: 1.15;
+  line-height: 1.18;
   padding: 4px;
   display: flex;
   flex-direction: column;
@@ -286,7 +287,7 @@ select:focus-visible {
   text-align: center;
   cursor: pointer;
   transform: translate(-50%, -50%);
-  box-shadow: 0 5px 14px rgba(17, 24, 39, 0.05);
+  box-shadow: 0 6px 16px rgba(17, 24, 39, 0.06);
   transition:
     transform 180ms var(--ease-out),
     background-color 180ms var(--ease-out),
@@ -305,18 +306,18 @@ select:focus-visible {
   background: linear-gradient(155deg, #f3faee 0%, #e4f3da 100%);
   border-color: var(--matcha-mid);
   color: var(--matcha-deep);
-  transform: translate(-50%, -50%) scale(1.05);
+  transform: translate(-50%, -50%) scale(1.04);
   box-shadow:
-    0 8px 20px rgba(63, 106, 52, 0.14),
-    0 0 0 3px rgba(93, 143, 73, 0.12);
+    0 9px 22px rgba(63, 106, 52, 0.16),
+    0 0 0 3px rgba(93, 143, 73, 0.13);
 }
 
 .orbit-node-check {
   position: absolute;
-  top: -2px;
-  right: -2px;
-  width: 19px;
-  height: 19px;
+  top: -1px;
+  right: -1px;
+  width: 21px;
+  height: 21px;
   border-radius: 50%;
   background: var(--matcha-deep);
   color: #ffffff;
@@ -324,7 +325,7 @@ select:focus-visible {
   align-items: center;
   justify-content: center;
   border: 2px solid #ffffff;
-  box-shadow: 0 2px 6px rgba(63, 106, 52, 0.25);
+  box-shadow: 0 2px 6px rgba(63, 106, 52, 0.26);
   opacity: 0;
   transform: scale(0.5);
   transition: opacity 160ms var(--ease-out), transform 180ms var(--ease-out);
@@ -336,15 +337,15 @@ select:focus-visible {
 }
 
 .orbit-node-check svg {
-  width: 10px;
-  height: 10px;
+  width: 11px;
+  height: 11px;
 }
 
-.orbit-pos-0 { left: 50.0%; top: 13.0%; }
-.orbit-pos-1 { left: 85.2%; top: 38.6%; }
-.orbit-pos-2 { left: 71.8%; top: 80.0%; }
-.orbit-pos-3 { left: 28.2%; top: 80.0%; }
-.orbit-pos-4 { left: 14.8%; top: 38.6%; }
+.orbit-pos-0 { left: 50.0%; top: 12.6%; }
+.orbit-pos-1 { left: 85.6%; top: 38.4%; }
+.orbit-pos-2 { left: 72.0%; top: 80.3%; }
+.orbit-pos-3 { left: 28.0%; top: 80.3%; }
+.orbit-pos-4 { left: 14.4%; top: 38.4%; }
 
 /* 居中抹茶圆形拍照快门图标 */
 .camera-icon-stage {
@@ -405,28 +406,28 @@ select:focus-visible {
 }
 
 .camera-orb-halo.orbit-shutter-halo {
-  width: 94px;
-  height: 94px;
+  width: 114px;
+  height: 114px;
 }
 
 .camera-orb-core.orbit-shutter-core {
-  width: 76px;
-  height: 76px;
+  width: 94px;
+  height: 94px;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
 }
 
 .camera-orb-core.orbit-shutter-core .camera-orb-svg {
-  width: 24px;
-  height: 24px;
+  width: 30px;
+  height: 30px;
 }
 
 .orbit-shutter-label {
-  font-size: var(--text-sm);
+  font-size: var(--text-body);
   font-weight: 700;
   color: #ffffff;
   line-height: 1.1;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.03em;
 }
 
 /* ================= Goodie AI 同款「成分分析结果页」 ================= */

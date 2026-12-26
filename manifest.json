@@ -11,12 +11,12 @@
   "lang": "zh-CN",
   "icons": [
     {
-      "src": "./apple-touch-icon.png?v=21",
+      "src": "./apple-touch-icon.png?v=22",
       "sizes": "180x180",
       "type": "image/png"
     },
     {
-      "src": "./logo.png?v=21",
+      "src": "./logo.png?v=22",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"

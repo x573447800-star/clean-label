@@ -1,5 +1,5 @@
-// 识食 Service Worker v21：清理旧缓存，确保 Goodie 极净白瓷骨架版即时生效
-const CACHE_NAME = 'shishi-pwa-v21';
+// 识食 Service Worker v22：清理旧缓存，确保扫配料放大圆形星环版即时生效
+const CACHE_NAME = 'shishi-pwa-v22';
 
 self.addEventListener('install', () => {
   self.skipWaiting();
