@@ -1,6 +1,6 @@
-// 识食 v27 · Goodie AI 极净骨架 × 抹茶薄荷极光 + 免填 Key 云端直拍、7 天试用与识宠粮第 4 栏
-import { PROFILES, evaluateSnack, evaluateSnackMultiGoals } from './shared/gb2760-engine.mjs?v=27';
-import { OIL_LEVELS, PORTION_RATIOS, parseMealFromText, evaluateMeal } from './shared/meal-engine.mjs?v=27';
+// 识食 v28 · 极净三栏（正餐 / 宠粮 / 配料）+ 顶栏极简体重要素收纳 + 免填 Key 云端直连
+import { PROFILES, evaluateSnack, evaluateSnackMultiGoals } from './shared/gb2760-engine.mjs?v=28';
+import { OIL_LEVELS, PORTION_RATIOS, parseMealFromText, evaluateMeal } from './shared/meal-engine.mjs?v=28';
 import {
   PROVIDER_PRESETS,
   VISION_EXTRACTION_PROMPT,
@@ -8,13 +8,13 @@ import {
   parseNutritionFromText,
   callVisionModel,
   testVisionConnection
-} from './shared/vision-client.mjs?v=27';
+} from './shared/vision-client.mjs?v=28';
 import {
   MEMBERSHIP_PLANS,
   createInitialTrialRecord,
   getMembershipStatus,
   redeemActivationCode
-} from './shared/trial-engine.mjs?v=27';
+} from './shared/trial-engine.mjs?v=28';
 import {
   PET_SPECIES,
   PET_GOALS,
@@ -22,7 +22,7 @@ import {
   evaluatePetFood,
   checkPetSafetyText,
   evaluatePetSafetyResult
-} from './shared/pet-food-engine.mjs?v=27';
+} from './shared/pet-food-engine.mjs?v=28';
 
 const CLOUD_GATEWAY_BASE = 'https://api.hmclab.cn';
 const STORAGE_KEY_CLIENT_ID = 'shishi_cloud_client_id_v1';
@@ -187,7 +187,8 @@ function loadTrialRecord() {
 const initialGoals = loadSelectedGoals();
 
 const state = {
-  activeTab: 'snack',
+  activeTab: 'meal',
+  lastMainTab: 'meal',
   selectedGoals: initialGoals,
   profileId: initialGoals[0] || 'diet',
   providers: Object.values(PROVIDER_PRESETS),
@@ -233,6 +234,8 @@ const els = {
   tabMeal: document.getElementById('tabMeal'),
   tabWeight: document.getElementById('tabWeight'),
   tabPet: document.getElementById('tabPet'),
+  openWeightTabBtn: document.getElementById('openWeightTabBtn'),
+  backFromWeightBtn: document.getElementById('backFromWeightBtn'),
   panelSnack: document.getElementById('panelSnack'),
   panelMeal: document.getElementById('panelMeal'),
   panelWeight: document.getElementById('panelWeight'),
@@ -778,16 +781,20 @@ function syncScheme07Chrome() {
 }
 
 function switchTab(nextTab) {
-  const validTab = nextTab === 'meal' || nextTab === 'weight' || nextTab === 'pet' ? nextTab : 'snack';
+  const validTab = nextTab === 'snack' || nextTab === 'weight' || nextTab === 'pet' ? nextTab : 'meal';
+  if (validTab !== 'weight') {
+    state.lastMainTab = validTab;
+  }
   state.activeTab = validTab;
-  els.tabSnack.setAttribute('aria-selected', String(validTab === 'snack'));
-  els.tabMeal.setAttribute('aria-selected', String(validTab === 'meal'));
-  els.tabWeight.setAttribute('aria-selected', String(validTab === 'weight'));
+  if (els.tabMeal) els.tabMeal.setAttribute('aria-selected', String(validTab === 'meal'));
   if (els.tabPet) els.tabPet.setAttribute('aria-selected', String(validTab === 'pet'));
-  els.panelSnack.hidden = validTab !== 'snack';
+  if (els.tabSnack) els.tabSnack.setAttribute('aria-selected', String(validTab === 'snack'));
+  if (els.tabWeight) els.tabWeight.setAttribute('aria-selected', String(validTab === 'weight'));
+  if (els.openWeightTabBtn) els.openWeightTabBtn.setAttribute('aria-pressed', String(validTab === 'weight'));
   els.panelMeal.hidden = validTab !== 'meal';
-  els.panelWeight.hidden = validTab !== 'weight';
   if (els.panelPet) els.panelPet.hidden = validTab !== 'pet';
+  els.panelSnack.hidden = validTab !== 'snack';
+  els.panelWeight.hidden = validTab !== 'weight';
   syncScheme07Chrome();
   window.scrollTo({ top: 0, behavior: 'auto' });
 }
@@ -2271,10 +2278,18 @@ window.addEventListener('scroll', () => {
   els.topbar.classList.toggle('is-scrolled', window.scrollY > 8);
 }, { passive: true });
 
-els.tabSnack.addEventListener('click', () => switchTab('snack'));
-els.tabMeal.addEventListener('click', () => switchTab('meal'));
-els.tabWeight.addEventListener('click', () => switchTab('weight'));
+if (els.tabMeal) els.tabMeal.addEventListener('click', () => switchTab('meal'));
 if (els.tabPet) els.tabPet.addEventListener('click', () => switchTab('pet'));
+if (els.tabSnack) els.tabSnack.addEventListener('click', () => switchTab('snack'));
+if (els.tabWeight) els.tabWeight.addEventListener('click', () => switchTab('weight'));
+if (els.openWeightTabBtn) {
+  els.openWeightTabBtn.addEventListener('click', () => {
+    switchTab(state.activeTab === 'weight' ? (state.lastMainTab || 'meal') : 'weight');
+  });
+}
+if (els.backFromWeightBtn) {
+  els.backFromWeightBtn.addEventListener('click', () => switchTab(state.lastMainTab || 'meal'));
+}
 
 // 体重记录事件绑定（统一 kg）
 els.editWeightGoalBtn.addEventListener('click', () => {
@@ -2616,14 +2631,14 @@ const interceptIfExpired = (label) => (e) => {
     requireProAccess(label);
   }
 };
-if (els.cameraCta) els.cameraCta.addEventListener('click', interceptIfExpired('拍配料识图'));
-if (els.cameraInput) els.cameraInput.addEventListener('click', interceptIfExpired('拍配料识图'));
-if (els.galleryTriggerLabel) els.galleryTriggerLabel.addEventListener('click', interceptIfExpired('相册选图扫配料'));
-if (els.galleryInput) els.galleryInput.addEventListener('click', interceptIfExpired('相册选图扫配料'));
-if (els.mealCameraCta) els.mealCameraCta.addEventListener('click', interceptIfExpired('拍正餐估大卡'));
-if (els.mealCameraInput) els.mealCameraInput.addEventListener('click', interceptIfExpired('拍正餐估大卡'));
-if (els.mealGalleryTriggerLabel) els.mealGalleryTriggerLabel.addEventListener('click', interceptIfExpired('相册选图拍正餐'));
-if (els.mealGalleryInput) els.mealGalleryInput.addEventListener('click', interceptIfExpired('相册选图拍正餐'));
+if (els.cameraCta) els.cameraCta.addEventListener('click', interceptIfExpired('配料识图'));
+if (els.cameraInput) els.cameraInput.addEventListener('click', interceptIfExpired('配料识图'));
+if (els.galleryTriggerLabel) els.galleryTriggerLabel.addEventListener('click', interceptIfExpired('相册选图查配料'));
+if (els.galleryInput) els.galleryInput.addEventListener('click', interceptIfExpired('相册选图查配料'));
+if (els.mealCameraCta) els.mealCameraCta.addEventListener('click', interceptIfExpired('正餐估大卡'));
+if (els.mealCameraInput) els.mealCameraInput.addEventListener('click', interceptIfExpired('正餐估大卡'));
+if (els.mealGalleryTriggerLabel) els.mealGalleryTriggerLabel.addEventListener('click', interceptIfExpired('相册选图算正餐'));
+if (els.mealGalleryInput) els.mealGalleryInput.addEventListener('click', interceptIfExpired('相册选图算正餐'));
 
 if (els.trialPillBtn) els.trialPillBtn.addEventListener('click', () => openPaywallModal());
 if (els.openPaywallFromWeightBtn) els.openPaywallFromWeightBtn.addEventListener('click', () => openPaywallModal());
@@ -2701,7 +2716,7 @@ if (els.forceUpdateBtn) {
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js?v=27').catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=28').catch(() => {});
   });
 }
 
@@ -3261,12 +3276,12 @@ function initPetModule() {
     });
   });
 
-  els.petFoodCameraCta?.addEventListener('click', interceptIfExpired('拍宠粮配料表'));
-  els.petFoodCameraInput?.addEventListener('click', interceptIfExpired('拍宠粮配料表'));
+  els.petFoodCameraCta?.addEventListener('click', interceptIfExpired('宠粮配料识别'));
+  els.petFoodCameraInput?.addEventListener('click', interceptIfExpired('宠粮配料识别'));
   els.petFoodGalleryLabel?.addEventListener('click', interceptIfExpired('相册选图查宠粮'));
   els.petFoodGalleryInput?.addEventListener('click', interceptIfExpired('相册选图查宠粮'));
-  els.petSafetyCameraCta?.addEventListener('click', interceptIfExpired('拍食物/绿植查毒物'));
-  els.petSafetyCameraInput?.addEventListener('click', interceptIfExpired('拍食物/绿植查毒物'));
+  els.petSafetyCameraCta?.addEventListener('click', interceptIfExpired('食物/绿植毒物查验'));
+  els.petSafetyCameraInput?.addEventListener('click', interceptIfExpired('食物/绿植毒物查验'));
   els.petSafetyGalleryLabel?.addEventListener('click', interceptIfExpired('相册选图查毒物'));
   els.petSafetyGalleryInput?.addEventListener('click', interceptIfExpired('相册选图查毒物'));
 
@@ -3363,5 +3378,5 @@ renderWeightModule();
 renderPaywallPlans();
 renderTrialUi();
 initPetModule();
-syncScheme07Chrome();
+switchTab('meal');
 initConfig();

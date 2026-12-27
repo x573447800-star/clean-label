@@ -174,11 +174,17 @@ select:focus-visible {
   color: var(--text-primary);
 }
 
-/* Goodie 同款轻目标计数胶囊（非设置按钮） */
+/* Goodie 同款轻目标计数胶囊 + 顶栏极简体重要素入口 */
+.topbar-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .goal-count-chip {
   display: inline-flex;
   align-items: center;
-  padding: 5px 12px;
+  padding: 5px 11px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.86);
   border: 1px solid var(--border-hairline);
@@ -186,6 +192,44 @@ select:focus-visible {
   font-size: var(--text-sm);
   font-weight: 700;
   white-space: nowrap;
+}
+
+.topbar-weight-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid var(--border-hairline);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 150ms var(--ease-out), border-color 150ms var(--ease-out), color 150ms var(--ease-out);
+}
+
+.topbar-weight-btn[aria-pressed="true"] {
+  background: var(--matcha-soft);
+  border-color: var(--matcha-mid);
+  color: var(--matcha-deep);
+}
+
+.topbar-weight-icon {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.weight-back-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
 }
 
 /* ================= 主内容区与极净白瓷卡片 ================= */
@@ -1149,7 +1193,7 @@ select:focus-visible {
 .version-bar { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
 .version-refresh-btn { padding: 4px 11px; border-radius: 999px; background: var(--matcha-soft); color: var(--matcha-deep); }
 
-/* ================= 底部纯白极简四栏 Tab 栏 ================= */
+/* ================= 底部纯白极简三栏 Tab 栏（正餐 / 宠粮 / 配料） ================= */
 .bottom-tabbar {
   position: fixed;
   left: 0;
@@ -1167,7 +1211,7 @@ select:focus-visible {
   max-width: 460px;
   margin: 0 auto;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .tabbar-item {

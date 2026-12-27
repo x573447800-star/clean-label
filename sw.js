@@ -1,5 +1,5 @@
-// 识食 Service Worker v27：清理旧缓存，确保识宠粮第 4 栏与免填 Key 云端直拍通道即时生效
-const CACHE_NAME = 'shishi-pwa-v27';
+// 识食 Service Worker v28：极净三栏（正餐 / 宠粮 / 配料）+ 顶栏体重入口即时生效
+const CACHE_NAME = 'shishi-pwa-v28';
 
 self.addEventListener('install', () => {
   self.skipWaiting();
