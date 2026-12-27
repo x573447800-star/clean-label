@@ -1,5 +1,5 @@
-// 识食 Service Worker v25：清理旧缓存，确保 V2 新批次防伪激活码算法即时生效
-const CACHE_NAME = 'shishi-pwa-v25';
+// 识食 Service Worker v26：清理旧缓存，确保免填 Key 云端直拍通道即时生效
+const CACHE_NAME = 'shishi-pwa-v26';
 
 self.addEventListener('install', () => {
   self.skipWaiting();

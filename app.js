@@ -1,6 +1,6 @@
-// 识食 v25 · Goodie AI 极净骨架 × 抹茶薄荷极光 + 7 天免费试用与月/季/年卡会员解锁控制器
-import { PROFILES, evaluateSnack, evaluateSnackMultiGoals } from './shared/gb2760-engine.mjs?v=25';
-import { OIL_LEVELS, PORTION_RATIOS, parseMealFromText, evaluateMeal } from './shared/meal-engine.mjs?v=25';
+// 识食 v26 · Goodie AI 极净骨架 × 抹茶薄荷极光 + 免填 Key 云端直拍与 7 天试用会员控制器
+import { PROFILES, evaluateSnack, evaluateSnackMultiGoals } from './shared/gb2760-engine.mjs?v=26';
+import { OIL_LEVELS, PORTION_RATIOS, parseMealFromText, evaluateMeal } from './shared/meal-engine.mjs?v=26';
 import {
   PROVIDER_PRESETS,
   VISION_EXTRACTION_PROMPT,
@@ -8,14 +8,16 @@ import {
   parseNutritionFromText,
   callVisionModel,
   testVisionConnection
-} from './shared/vision-client.mjs?v=25';
+} from './shared/vision-client.mjs?v=26';
 import {
   MEMBERSHIP_PLANS,
   createInitialTrialRecord,
   getMembershipStatus,
   redeemActivationCode
-} from './shared/trial-engine.mjs?v=25';
+} from './shared/trial-engine.mjs?v=26';
 
+const CLOUD_GATEWAY_BASE = 'https://api.hmclab.cn';
+const STORAGE_KEY_CLIENT_ID = 'shishi_cloud_client_id_v1';
 const STORAGE_KEY_SETTINGS = 'clean_label_api_settings_v1';
 const STORAGE_KEY_HISTORY = 'clean_label_scan_history_v1';
 const STORAGE_KEY_DAILY = 'clean_label_daily_meals_v1';
@@ -558,11 +560,93 @@ function requireProAccess(featureLabel = 'AI 拍照识图') {
   return false;
 }
 
+function getOrCreateClientId() {
+  try {
+    let cid = localStorage.getItem(STORAGE_KEY_CLIENT_ID);
+    if (!cid) {
+      cid =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `ss-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+      localStorage.setItem(STORAGE_KEY_CLIENT_ID, cid);
+    }
+    return cid;
+  } catch {
+    return 'ss-ephemeral';
+  }
+}
+
+function getActiveProCode() {
+  const st = getCurrentTrialStatus();
+  if (st.state !== 'active_pro') return '';
+  const used = Array.isArray(state.trial?.usedCodes) ? state.trial.usedCodes : [];
+  for (let i = used.length - 1; i >= 0; i -= 1) {
+    if (/^SS-[MQY]-[0-9A-Z]{4}-[0-9A-Z]{4}$/i.test(String(used[i] || ''))) {
+      return String(used[i]).trim();
+    }
+  }
+  return '';
+}
+
+async function callShishiCloudGateway(taskPath, imageDataUrl) {
+  const endpoint = `${CLOUD_GATEWAY_BASE}${taskPath}`;
+  const payload = {
+    imageDataUrl,
+    clientId: getOrCreateClientId(),
+    proCode: getActiveProCode()
+  };
+
+  let lastErr = null;
+  for (let attempt = 0; attempt <= 1; attempt += 1) {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), 48000) : null;
+    try {
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        mode: 'cors',
+        credentials: 'omit',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: controller ? controller.signal : undefined
+      });
+      if (timer) clearTimeout(timer);
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.ok) {
+        const err = new Error(data?.error || `云端识图服务返回异常（HTTP ${res.status}），请稍后重试。`);
+        err.status = res.status;
+        err.code = data?.code || '';
+        throw err;
+      }
+      return data;
+    } catch (err) {
+      if (timer) clearTimeout(timer);
+      lastErr = err;
+      const transient =
+        !err?.status &&
+        err?.name !== 'AbortError' &&
+        /load failed|failed to fetch|networkerror|fetch failed/i.test(String(err?.message || ''));
+      if (attempt === 0 && transient) {
+        await new Promise((r) => setTimeout(r, 900));
+        continue;
+      }
+      if (err?.name === 'AbortError') {
+        throw new Error('云端识图响应较慢（超时），请检查网络后重拍一次。');
+      }
+      throw err;
+    }
+  }
+  throw lastErr || new Error('云端识图连接失败，请稍后重试');
+}
+
 function updateApiStatusUi() {
-  const ready = Boolean(state.settings.apiKey || state.hasServerKey);
+  const hasPersonalKey = Boolean(state.settings.apiKey);
   if (els.weightApiStatusText) {
-    els.weightApiStatusText.classList.toggle('is-ready', ready);
-    els.weightApiStatusText.textContent = ready ? '已连接' : '未配置';
+    els.weightApiStatusText.classList.toggle('is-ready', true);
+    els.weightApiStatusText.textContent = hasPersonalKey
+      ? '个人 Key 已连'
+      : state.hasServerKey
+        ? '本机服务已连'
+        : '云端免配已就绪';
   }
 }
 
@@ -1243,23 +1327,25 @@ async function handleSnackImagePicked(file) {
     }
 
     const apiKey = String(state.settings.apiKey || '').trim();
-    if (!apiKey) {
-      showBanner(els.statusBanner, '拍照识图前请先配置 API Key（随时可在底部「体重记录」页最下方修改），或点下方「粘贴文字查」直接测。', true);
-      els.settingsModal.showModal();
-      return;
-    }
-
-    const extracted = await callVisionModel({
-      imageDataUrl: compressedUrl,
-      providerId: state.settings.providerId || 'siliconflow',
-      apiKey,
-      baseUrl: state.settings.baseUrl,
-      model: state.settings.model,
-      prompt: VISION_EXTRACTION_PROMPT
-    });
-    if (extracted._resolvedModel && extracted._resolvedModel !== state.settings.model) {
-      els.modelInput.value = extracted._resolvedModel;
-      saveSettings({ ...state.settings, model: extracted._resolvedModel });
+    let extracted;
+    let cloudQuota = null;
+    if (apiKey) {
+      extracted = await callVisionModel({
+        imageDataUrl: compressedUrl,
+        providerId: state.settings.providerId || 'siliconflow',
+        apiKey,
+        baseUrl: state.settings.baseUrl,
+        model: state.settings.model,
+        prompt: VISION_EXTRACTION_PROMPT
+      });
+      if (extracted._resolvedModel && extracted._resolvedModel !== state.settings.model) {
+        els.modelInput.value = extracted._resolvedModel;
+        saveSettings({ ...state.settings, model: extracted._resolvedModel });
+      }
+    } else {
+      const cloudRes = await callShishiCloudGateway('/v1/shishi/snack', compressedUrl);
+      extracted = cloudRes.data || {};
+      cloudQuota = cloudRes.quota || null;
     }
 
     const rawExtracted = {
@@ -1275,13 +1361,19 @@ async function handleSnackImagePicked(file) {
     const report = evaluateSnackMultiGoals(rawExtracted, state.selectedGoals);
     if (rawExtracted.aiSummary) report.aiSummary = rawExtracted.aiSummary;
 
-    showBanner(els.statusBanner, '');
+    showBanner(
+      els.statusBanner,
+      cloudQuota ? `云端识别完成 · 今日剩余 ${cloudQuota.remaining}/${cloudQuota.limit} 次` : ''
+    );
     state.currentSource = rawExtracted;
     state.currentImageDataUrl = compressedUrl;
     renderReport(report, compressedUrl, true);
     pushHistory(rawExtracted, report);
   } catch (err) {
     showBanner(els.statusBanner, err?.message || '照片处理失败，请重试', true);
+    if (err?.code === 'FREE_DAILY_LIMIT_REACHED') {
+      openPaywallModal(err.message);
+    }
   } finally {
     els.cameraInput.value = '';
     els.galleryInput.value = '';
@@ -1332,23 +1424,25 @@ async function handleMealImagePicked(file) {
     }
 
     const apiKey = String(state.settings.apiKey || '').trim();
-    if (!apiKey) {
-      showBanner(els.mealStatusBanner, '拍餐前请先配置 API Key（随时可在底部「体重记录」页最下方修改），或点下方「输菜名算热量」直接体验。', true);
-      els.settingsModal.showModal();
-      return;
-    }
-
-    const extracted = await callVisionModel({
-      imageDataUrl: compressedUrl,
-      providerId: state.settings.providerId || 'siliconflow',
-      apiKey,
-      baseUrl: state.settings.baseUrl,
-      model: state.settings.model,
-      prompt: MEAL_VISION_PROMPT
-    });
-    if (extracted._resolvedModel && extracted._resolvedModel !== state.settings.model) {
-      els.modelInput.value = extracted._resolvedModel;
-      saveSettings({ ...state.settings, model: extracted._resolvedModel });
+    let extracted;
+    let cloudQuota = null;
+    if (apiKey) {
+      extracted = await callVisionModel({
+        imageDataUrl: compressedUrl,
+        providerId: state.settings.providerId || 'siliconflow',
+        apiKey,
+        baseUrl: state.settings.baseUrl,
+        model: state.settings.model,
+        prompt: MEAL_VISION_PROMPT
+      });
+      if (extracted._resolvedModel && extracted._resolvedModel !== state.settings.model) {
+        els.modelInput.value = extracted._resolvedModel;
+        saveSettings({ ...state.settings, model: extracted._resolvedModel });
+      }
+    } else {
+      const cloudRes = await callShishiCloudGateway('/v1/shishi/meal', compressedUrl);
+      extracted = cloudRes.data || {};
+      cloudQuota = cloudRes.quota || null;
     }
 
     const normalized = {
@@ -1363,7 +1457,10 @@ async function handleMealImagePicked(file) {
       profileId: state.profileId
     });
 
-    showBanner(els.mealStatusBanner, '');
+    showBanner(
+      els.mealStatusBanner,
+      cloudQuota ? `云端估卡完成 · 今日剩余 ${cloudQuota.remaining}/${cloudQuota.limit} 次` : ''
+    );
     state.currentMealSource = normalized;
     state.currentMealImageDataUrl = compressedUrl;
     state.mealOilLevel = normalized.defaultOil;
@@ -1371,6 +1468,9 @@ async function handleMealImagePicked(file) {
     renderMealReport(report, compressedUrl, true);
   } catch (err) {
     showBanner(els.mealStatusBanner, err?.message || '餐食照片处理失败，请重试', true);
+    if (err?.code === 'FREE_DAILY_LIMIT_REACHED') {
+      openPaywallModal(err.message);
+    }
   } finally {
     els.mealCameraInput.value = '';
     els.mealGalleryInput.value = '';
@@ -2496,7 +2596,7 @@ if (els.forceUpdateBtn) {
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js?v=25').catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=26').catch(() => {});
   });
 }
 
