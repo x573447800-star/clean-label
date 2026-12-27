@@ -7,11 +7,11 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="识食">
-  <title>识食 · AI 配料透视、热量与体重管理</title>
-  <link rel="manifest" href="./manifest.json?v=26">
-  <link rel="icon" type="image/png" href="./logo.png?v=26">
-  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=26">
-  <link rel="stylesheet" href="./styles.css?v=26">
+  <title>识食 · AI 配料透视、热量、体重与宠粮避雷</title>
+  <link rel="manifest" href="./manifest.json?v=27">
+  <link rel="icon" type="image/png" href="./logo.png?v=27">
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=27">
+  <link rel="stylesheet" href="./styles.css?v=27">
 </head>
 <body>
   <!-- 顶部极柔抹茶薄荷 × 暖奶白极光弥散光晕（呼应 Goodie AI 极净纯白氛围） -->
@@ -492,12 +492,268 @@
           </span>
         </button>
       </div>
+      <!-- ================= 标签页 4：宠粮（猫粮/狗粮避雷 + 毒物急救） ================= -->
+      <div id="panelPet" class="tab-panel" role="tabpanel" aria-labelledby="tabPet" hidden>
+        <section class="surface-card pet-main-card" aria-labelledby="petHeroTitle">
+          <div class="pet-top-head">
+            <div>
+              <h2 class="section-title" id="petHeroTitle">识宠粮 · 避雷与急救</h2>
+              <p class="summary-sub" id="petSpeciesHint">纯肉食动物：严查碳水、豆类拆分、牛磺酸与人工防腐</p>
+            </div>
+          </div>
+
+          <!-- 双模式切换：宠粮配料避雷 / 毒物急救查 -->
+          <div class="pet-mode-switch" role="tablist" aria-label="宠粮功能切换">
+            <button type="button" class="pet-mode-btn is-active" id="petModeFoodBtn" role="tab" aria-selected="true">
+              拍宠粮避雷
+            </button>
+            <button type="button" class="pet-mode-btn" id="petModeSafetyBtn" role="tab" aria-selected="false">
+              毒物急救查
+            </button>
+          </div>
+
+          <!-- 猫 / 狗物种切换 -->
+          <div class="pet-species-row" role="radiogroup" aria-label="选择宠物物种" id="petSpeciesGroup">
+            <button type="button" class="pet-species-pill is-active" role="radio" data-species="cat" aria-checked="true">
+              猫 · 纯肉食
+            </button>
+            <button type="button" class="pet-species-pill" role="radio" data-species="dog" aria-checked="false">
+              狗 · 杂食偏肉
+            </button>
+          </div>
+
+          <!-- ---- 子模式 1：拍宠粮避雷 ---- -->
+          <div id="petFoodSubpanel">
+            <!-- 多目标胶囊：幼年 / 成年 / 玻璃胃 / 控重 / 美毛 -->
+            <div class="pet-goals-wrap">
+              <span class="pet-mini-label">评估目标（可多选）</span>
+              <div class="pet-goal-row" id="petGoalGroup" role="group" aria-label="宠粮评估目标"></div>
+            </div>
+
+            <div class="camera-icon-stage pet-shutter-stage">
+              <label class="camera-orb-trigger" for="petFoodCameraInput" id="petFoodCameraCta" aria-label="拍猫粮狗粮背面配料表">
+                <span class="camera-orb-halo">
+                  <span class="camera-orb-core">
+                    <svg class="camera-orb-svg" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M4.5 10.2A2.7 2.7 0 0 1 7.2 7.5h1.5a1.5 1.5 0 0 0 1.25-.67l.75-1.13a1.5 1.5 0 0 1 1.25-.67h4.1a1.5 1.5 0 0 1 1.25.67l.75 1.13a1.5 1.5 0 0 0 1.25.67h1.5a2.7 2.7 0 0 1 2.7 2.7v9.6a2.7 2.7 0 0 1-2.7 2.7H7.2a2.7 2.7 0 0 1-2.7-2.7v-9.6Z"/>
+                      <circle cx="14" cy="14.8" r="3.8"/>
+                      <circle cx="19.6" cy="10.8" r="0.8" fill="currentColor" stroke="none"/>
+                    </svg>
+                  </span>
+                </span>
+                <span class="camera-orb-caption">拍宠粮配料表</span>
+              </label>
+            </div>
+
+            <input id="petFoodCameraInput" class="sr-only" type="file" accept="image/*" capture="environment">
+            <input id="petFoodGalleryInput" class="sr-only" type="file" accept="image/*">
+
+            <div class="card-sub-links">
+              <label for="petFoodGalleryInput" class="subtle-action" id="petFoodGalleryLabel">从相册选图</label>
+              <span class="dot-sep" aria-hidden="true">·</span>
+              <button type="button" class="subtle-action" id="togglePetPasteBtn" aria-expanded="false">
+                粘贴配料表查
+              </button>
+              <span class="dot-sep" aria-hidden="true">·</span>
+              <button type="button" class="subtle-action" id="petDemoSampleBtn">示例对比</button>
+            </div>
+
+            <!-- 复用 7 天试用 / Pro 会员轻胶囊 -->
+            <div class="trial-pill-wrap">
+              <button type="button" class="trial-status-pill" id="petTrialPillBtn" data-state="trial_active">
+                <span class="trial-spark" aria-hidden="true">✦</span>
+                <span id="petTrialPillText">7 天免费试用中 · 剩余 7 天</span>
+                <span class="trial-arrow" aria-hidden="true">›</span>
+              </button>
+            </div>
+
+            <!-- 粘贴文字查宠粮抽屉（永久免费保留） -->
+            <form class="paste-panel" id="petPasteForm" hidden>
+              <div class="field-group">
+                <label class="field-label" for="petPasteName">宠粮名称（选填）</label>
+                <input id="petPasteName" class="text-input" type="text" placeholder="例如：XX 鲜鸡无谷全价猫粮">
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="petPasteIngredients">配料表 / 原料组成</label>
+                <textarea id="petPasteIngredients" class="text-area" rows="3" placeholder="粘贴配料表，如：鲜鸡肉、鸡肉粉、豌豆、豌豆蛋白、BHA…"></textarea>
+              </div>
+              <div class="pet-ga-mini-grid">
+                <div class="field-group">
+                  <label class="field-label" for="petGaProtein">粗蛋白 %</label>
+                  <input id="petGaProtein" class="text-input" type="number" step="0.1" min="0" max="100" placeholder="40">
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="petGaFat">粗脂肪 %</label>
+                  <input id="petGaFat" class="text-input" type="number" step="0.1" min="0" max="100" placeholder="18">
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="petGaMoisture">水分 %</label>
+                  <input id="petGaMoisture" class="text-input" type="number" step="0.1" min="0" max="95" placeholder="10">
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="petGaFiber">粗纤维 %</label>
+                  <input id="petGaFiber" class="text-input" type="number" step="0.1" min="0" max="40" placeholder="3.5">
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="petGaAsh">粗灰分 %</label>
+                  <input id="petGaAsh" class="text-input" type="number" step="0.1" min="0" max="30" placeholder="8.5">
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="petGaCa">钙 %</label>
+                  <input id="petGaCa" class="text-input" type="number" step="0.01" min="0" max="10" placeholder="1.2">
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="petGaP">磷 %</label>
+                  <input id="petGaP" class="text-input" type="number" step="0.01" min="0" max="10" placeholder="1.0">
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="petGaTaurine">牛磺酸 %</label>
+                  <input id="petGaTaurine" class="text-input" type="number" step="0.01" min="0" max="5" placeholder="0.2">
+                </div>
+              </div>
+              <button type="submit" class="matcha-primary-btn compact-btn">开始配料避雷分析</button>
+            </form>
+
+            <div class="status-banner" id="petFoodStatusBanner" hidden role="status" aria-live="polite"></div>
+          </div>
+
+          <!-- ---- 子模式 2：能吃吗 · 离线极速毒物急救查 ---- -->
+          <div id="petSafetySubpanel" hidden>
+            <div class="pet-safety-search-box">
+              <input
+                id="petSafetySearchInput"
+                class="text-input pet-safety-input"
+                type="search"
+                placeholder="输入食物/绿植/药品（如 葡萄、百合、木糖醇）"
+                autocomplete="off"
+              >
+              <button type="button" class="pet-safety-clear-btn" id="petSafetyClearBtn" hidden>清空</button>
+            </div>
+            <p class="pet-offline-note">已内置 111 项离线极速毒物急救库（免联网秒查，区分猫/狗）</p>
+
+            <!-- 常用高危速查标签 -->
+            <div class="pet-quick-chips" id="petQuickChipGroup"></div>
+
+            <!-- 拍照识物防误食入口（走云端 /v1/pet/safety + 本地硬拦截复核） -->
+            <div class="pet-safety-cam-bar">
+              <label for="petSafetyCameraInput" class="pet-safety-cam-btn" id="petSafetyCameraCta">
+                <span>📷 拍食物/绿植查能否吃</span>
+              </label>
+              <label for="petSafetyGalleryInput" class="subtle-action" id="petSafetyGalleryLabel">相册选图</label>
+            </div>
+            <input id="petSafetyCameraInput" class="sr-only" type="file" accept="image/*" capture="environment">
+            <input id="petSafetyGalleryInput" class="sr-only" type="file" accept="image/*">
+
+            <div class="status-banner" id="petSafetyStatusBanner" hidden role="status" aria-live="polite"></div>
+
+            <!-- 云端拍照识别 + 本地硬拦截结果卡 -->
+            <div class="pet-safety-ai-card" id="petSafetyAiCard" hidden></div>
+
+            <!-- 离线搜索红绿灯结果列表 -->
+            <div class="pet-safety-list" id="petSafetyList"></div>
+          </div>
+        </section>
+
+        <!-- 宠粮评测结果区 -->
+        <section class="report-section" id="petReportSection" hidden aria-labelledby="petReportName">
+          <div class="goodie-result-stack" id="petReportSheet" data-grade="green">
+            <!-- 1) 左图右分总评卡 -->
+            <div class="surface-card result-head-card">
+              <div class="goodie-head-row">
+                <div class="result-thumb-box" id="petThumbBox">
+                  <img id="petPreviewImg" alt="拍摄的宠粮包装配料表" hidden>
+                  <div class="result-thumb-fallback" id="petThumbFallback" aria-hidden="true">
+                    <img src="./logo.png?v=27" alt="" width="44" height="44">
+                  </div>
+                </div>
+                <div class="result-score-col">
+                  <div class="score-inline-row">
+                    <span class="goodie-score-big" id="petReportScore">0/100</span>
+                    <span class="goodie-tier-pill" id="petReportVerdict">安心选</span>
+                  </div>
+                  <h2 id="petReportName" class="goodie-product-title"></h2>
+                  <p class="goodie-product-meta" id="petReportMeta"></p>
+                </div>
+              </div>
+              <p class="pet-quick-take" id="petAiQuickTake" hidden></p>
+              <div class="scored-by-bar">
+                <span class="scored-by-text">由</span>
+                <img class="scored-by-logo" src="./logo.png?v=27" alt="" width="18" height="18">
+                <span class="scored-by-brand">识食 · 识宠粮</span>
+                <span class="scored-by-text">实时评估</span>
+              </div>
+            </div>
+
+            <!-- 2) 干物质折算营养 + 钙磷比（1:1–1.2:1）与牛磺酸卡 -->
+            <div class="surface-card result-block-card">
+              <div class="goodie-card-head">
+                <h3 class="goodie-section-title">干物质营养折算（去水分）</h3>
+                <span class="goodie-card-sub" id="petMoistureNote"></span>
+              </div>
+              <div class="pet-dm-grid" id="petDmGrid"></div>
+              <div class="pet-cap-box" id="petCapBox"></div>
+            </div>
+
+            <!-- 3) 谷物/豆类拆分预警 + 营销套路抓包 -->
+            <div class="surface-card result-block-card" id="petTricksBlock" hidden>
+              <h3 class="goodie-section-title">避雷预警与拆分抓包</h3>
+              <ul class="trick-list" id="petTricksList"></ul>
+            </div>
+
+            <!-- 4) 评估目标分项小圆环 -->
+            <div class="surface-card result-block-card">
+              <div class="goodie-card-head">
+                <h3 class="goodie-section-title">
+                  <span class="title-spark" aria-hidden="true">✦</span>
+                  <span>你的宠粮目标</span>
+                </h3>
+                <span class="goodie-card-sub" id="petGoalsCountLabel">逐项评分</span>
+              </div>
+              <ul class="goal-breakdown-list" id="petGoalBreakdownList"></ul>
+            </div>
+
+            <!-- 5) 配料月牙色标胶囊墙 + 点击原地展开 -->
+            <div class="surface-card result-block-card">
+              <div class="goodie-card-head">
+                <h3 class="goodie-section-title">配料与添加剂透视</h3>
+                <span class="goodie-card-sub" id="petIngredientStatsText"></span>
+              </div>
+              <div class="ing-pill-wall" id="petIngredientPillWall" role="listbox" aria-label="宠粮配料标签"></div>
+              <div class="ing-detail-card" id="petIngredientDetailCard" data-status="good" hidden>
+                <div class="ing-detail-head">
+                  <strong class="ing-detail-name" id="petIngDetailName"></strong>
+                  <span class="ing-detail-cat" id="petIngDetailCat"></span>
+                </div>
+                <p class="ing-detail-note" id="petIngDetailNote"></p>
+              </div>
+
+              <div class="inner-divider"></div>
+              <h3 class="goodie-section-title">选粮与换粮建议</h3>
+              <ul class="swap-list" id="petSwapList"></ul>
+
+              <details class="raw-details">
+                <summary>查看完整配料与添加剂原文</summary>
+                <p class="raw-ingredients" id="petRawIngredientsText"></p>
+              </details>
+            </div>
+          </div>
+        </section>
+
+        <!-- 宠粮扫描历史记录 -->
+        <section class="history-section" id="petHistorySection" hidden aria-labelledby="petHistoryTitle">
+          <div class="section-head history-head">
+            <h2 id="petHistoryTitle" class="section-title">最近查过的宠粮</h2>
+            <button type="button" class="subtle-action" id="clearPetHistoryBtn">清空</button>
+          </div>
+          <div class="history-card-list" id="petHistoryList"></div>
+        </section>
+      </div>
     </main>
 
     <footer class="app-footer">
-      <p>识食 · 成分与热量分析仅供参考</p>
+      <p>识食 · 成分、热量与宠粮分析仅供参考，宠物急症请立即就医</p>
       <p class="version-bar">
-        <span>当前版本 v26</span>
+        <span>当前版本 v27</span>
         <span class="dot-sep" aria-hidden="true">·</span>
         <button type="button" class="subtle-action version-refresh-btn" id="forceUpdateBtn">更新版本</button>
       </p>
@@ -505,7 +761,7 @@
     </footer>
   </div>
 
-  <!-- 底部纯白极简三栏 Tab 栏 -->
+  <!-- 底部纯白极简四栏 Tab 栏 -->
   <nav class="bottom-tabbar" aria-label="主模式切换">
     <div class="bottom-tabbar-inner" role="tablist">
       <button type="button" class="tabbar-item" role="tab" id="tabSnack" aria-selected="true" aria-controls="panelSnack">
@@ -531,6 +787,16 @@
         </svg>
         <span>体重记录</span>
       </button>
+      <button type="button" class="tabbar-item" role="tab" id="tabPet" aria-selected="false" aria-controls="panelPet">
+        <svg class="tabbar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <ellipse cx="7" cy="10.2" rx="1.8" ry="2.3" transform="rotate(-18 7 10.2)"/>
+          <ellipse cx="10.3" cy="6.6" rx="1.8" ry="2.5" transform="rotate(-6 10.3 6.6)"/>
+          <ellipse cx="13.7" cy="6.6" rx="1.8" ry="2.5" transform="rotate(6 13.7 6.6)"/>
+          <ellipse cx="17" cy="10.2" rx="1.8" ry="2.3" transform="rotate(18 17 10.2)"/>
+          <path d="M12 12c-2.6 0-5.4 2.4-5.4 4.8 0 1.6 1.2 2.7 2.8 2.7 1.1 0 1.8-.6 2.6-.6s1.5.6 2.6.6c1.6 0 2.8-1.1 2.8-2.7 0-2.4-2.8-4.8-5.4-4.8Z"/>
+        </svg>
+        <span>宠粮</span>
+      </button>
     </div>
   </nav>
 
@@ -538,7 +804,7 @@
   <dialog class="modal-dialog" id="settingsModal" aria-labelledby="settingsModalTitle">
     <div class="modal-surface">
       <div class="modal-header">
-        <h2 id="settingsModalTitle" class="section-title">识食 · 视觉模型设置（v26）</h2>
+        <h2 id="settingsModalTitle" class="section-title">识食 · 视觉模型设置（v27）</h2>
         <button type="button" class="icon-close" id="closeSettingsBtn" aria-label="关闭设置">关闭</button>
       </div>
 
@@ -665,6 +931,6 @@
   </dialog>
 
   <canvas id="posterCanvas" width="1080" height="1920" hidden></canvas>
-  <script type="module" src="./app.js?v=26"></script>
+  <script type="module" src="./app.js?v=27"></script>
 </body>
 </html>

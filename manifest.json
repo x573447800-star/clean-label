@@ -1,7 +1,7 @@
 {
-  "name": "识食 · AI 配料透视、热量与体重管理",
+  "name": "识食 · AI 配料透视、热量、体重与宠粮避雷",
   "short_name": "识食",
-  "description": "买零食拍一拍看清多目标评分与配料月牙透视，吃正餐算清大卡，随时记录轻盈体重曲线。",
+  "description": "买零食拍一拍看清多目标评分与配料月牙透视，吃正餐算清大卡，记录体重曲线，还能拍猫粮狗粮避雷与查宠物毒物急救。",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -11,12 +11,12 @@
   "lang": "zh-CN",
   "icons": [
     {
-      "src": "./apple-touch-icon.png?v=26",
+      "src": "./apple-touch-icon.png?v=27",
       "sizes": "180x180",
       "type": "image/png"
     },
     {
-      "src": "./logo.png?v=26",
+      "src": "./logo.png?v=27",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"

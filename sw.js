@@ -1,5 +1,5 @@
-// 识食 Service Worker v26：清理旧缓存，确保免填 Key 云端直拍通道即时生效
-const CACHE_NAME = 'shishi-pwa-v26';
+// 识食 Service Worker v27：清理旧缓存，确保识宠粮第 4 栏与免填 Key 云端直拍通道即时生效
+const CACHE_NAME = 'shishi-pwa-v27';
 
 self.addEventListener('install', () => {
   self.skipWaiting();

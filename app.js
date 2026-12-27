@@ -1,6 +1,6 @@
-// 识食 v26 · Goodie AI 极净骨架 × 抹茶薄荷极光 + 免填 Key 云端直拍与 7 天试用会员控制器
-import { PROFILES, evaluateSnack, evaluateSnackMultiGoals } from './shared/gb2760-engine.mjs?v=26';
-import { OIL_LEVELS, PORTION_RATIOS, parseMealFromText, evaluateMeal } from './shared/meal-engine.mjs?v=26';
+// 识食 v27 · Goodie AI 极净骨架 × 抹茶薄荷极光 + 免填 Key 云端直拍、7 天试用与识宠粮第 4 栏
+import { PROFILES, evaluateSnack, evaluateSnackMultiGoals } from './shared/gb2760-engine.mjs?v=27';
+import { OIL_LEVELS, PORTION_RATIOS, parseMealFromText, evaluateMeal } from './shared/meal-engine.mjs?v=27';
 import {
   PROVIDER_PRESETS,
   VISION_EXTRACTION_PROMPT,
@@ -8,13 +8,21 @@ import {
   parseNutritionFromText,
   callVisionModel,
   testVisionConnection
-} from './shared/vision-client.mjs?v=26';
+} from './shared/vision-client.mjs?v=27';
 import {
   MEMBERSHIP_PLANS,
   createInitialTrialRecord,
   getMembershipStatus,
   redeemActivationCode
-} from './shared/trial-engine.mjs?v=26';
+} from './shared/trial-engine.mjs?v=27';
+import {
+  PET_SPECIES,
+  PET_GOALS,
+  PET_FOOD_DEMO_SAMPLES,
+  evaluatePetFood,
+  checkPetSafetyText,
+  evaluatePetSafetyResult
+} from './shared/pet-food-engine.mjs?v=27';
 
 const CLOUD_GATEWAY_BASE = 'https://api.hmclab.cn';
 const STORAGE_KEY_CLIENT_ID = 'shishi_cloud_client_id_v1';
@@ -24,6 +32,10 @@ const STORAGE_KEY_DAILY = 'clean_label_daily_meals_v1';
 const STORAGE_KEY_WEIGHT = 'shishi_weight_data_v1';
 const STORAGE_KEY_GOALS = 'shishi_selected_goals_v1';
 const STORAGE_KEY_TRIAL = 'shishi_trial_membership_v1';
+const STORAGE_KEY_PET_PREFS = 'shishi_pet_prefs_v1';
+const STORAGE_KEY_PET_HISTORY = 'shishi_pet_history_v1';
+
+const PET_QUICK_CHIPS = ['葡萄', '百合', '洋葱', '大蒜', '巧克力', '木糖醇', '牛油果', '夏威夷果', '布洛芬', '绿萝', '鸡胸肉', '蓝莓'];
 
 const RING_CIRC_88 = 226.2; // 2 * PI * 36
 const RING_CIRC_48 = 119.38; // 2 * PI * 19
@@ -196,7 +208,22 @@ const state = {
   weight: loadWeightData(),
   weightTag: '晨起空腹',
   trial: loadTrialRecord(),
-  selectedPlanId: 'yearly'
+  selectedPlanId: 'yearly',
+  // 识宠粮状态
+  petMode: 'food',
+  petSpecies: 'cat',
+  petGoals: ['adult', 'sensitive'],
+  petDemoIndex: 0,
+  petHistory: (() => {
+    try {
+      const arr = JSON.parse(localStorage.getItem(STORAGE_KEY_PET_HISTORY) || '[]');
+      return Array.isArray(arr) ? arr : [];
+    } catch { return []; }
+  })(),
+  currentPetSource: null,
+  currentPetReport: null,
+  currentPetImageDataUrl: '',
+  selectedPetIngIndex: 0
 };
 
 const els = {
@@ -205,9 +232,76 @@ const els = {
   tabSnack: document.getElementById('tabSnack'),
   tabMeal: document.getElementById('tabMeal'),
   tabWeight: document.getElementById('tabWeight'),
+  tabPet: document.getElementById('tabPet'),
   panelSnack: document.getElementById('panelSnack'),
   panelMeal: document.getElementById('panelMeal'),
   panelWeight: document.getElementById('panelWeight'),
+  panelPet: document.getElementById('panelPet'),
+  // 识宠粮模块元素
+  petSpeciesHint: document.getElementById('petSpeciesHint'),
+  petModeFoodBtn: document.getElementById('petModeFoodBtn'),
+  petModeSafetyBtn: document.getElementById('petModeSafetyBtn'),
+  petSpeciesGroup: document.getElementById('petSpeciesGroup'),
+  petFoodSubpanel: document.getElementById('petFoodSubpanel'),
+  petSafetySubpanel: document.getElementById('petSafetySubpanel'),
+  petGoalGroup: document.getElementById('petGoalGroup'),
+  petFoodCameraCta: document.getElementById('petFoodCameraCta'),
+  petFoodCameraInput: document.getElementById('petFoodCameraInput'),
+  petFoodGalleryLabel: document.getElementById('petFoodGalleryLabel'),
+  petFoodGalleryInput: document.getElementById('petFoodGalleryInput'),
+  togglePetPasteBtn: document.getElementById('togglePetPasteBtn'),
+  petDemoSampleBtn: document.getElementById('petDemoSampleBtn'),
+  petTrialPillBtn: document.getElementById('petTrialPillBtn'),
+  petTrialPillText: document.getElementById('petTrialPillText'),
+  petPasteForm: document.getElementById('petPasteForm'),
+  petPasteName: document.getElementById('petPasteName'),
+  petPasteIngredients: document.getElementById('petPasteIngredients'),
+  petGaProtein: document.getElementById('petGaProtein'),
+  petGaFat: document.getElementById('petGaFat'),
+  petGaMoisture: document.getElementById('petGaMoisture'),
+  petGaFiber: document.getElementById('petGaFiber'),
+  petGaAsh: document.getElementById('petGaAsh'),
+  petGaCa: document.getElementById('petGaCa'),
+  petGaP: document.getElementById('petGaP'),
+  petGaTaurine: document.getElementById('petGaTaurine'),
+  petFoodStatusBanner: document.getElementById('petFoodStatusBanner'),
+  petSafetySearchInput: document.getElementById('petSafetySearchInput'),
+  petSafetyClearBtn: document.getElementById('petSafetyClearBtn'),
+  petQuickChipGroup: document.getElementById('petQuickChipGroup'),
+  petSafetyCameraCta: document.getElementById('petSafetyCameraCta'),
+  petSafetyCameraInput: document.getElementById('petSafetyCameraInput'),
+  petSafetyGalleryLabel: document.getElementById('petSafetyGalleryLabel'),
+  petSafetyGalleryInput: document.getElementById('petSafetyGalleryInput'),
+  petSafetyStatusBanner: document.getElementById('petSafetyStatusBanner'),
+  petSafetyAiCard: document.getElementById('petSafetyAiCard'),
+  petSafetyList: document.getElementById('petSafetyList'),
+  petReportSection: document.getElementById('petReportSection'),
+  petReportSheet: document.getElementById('petReportSheet'),
+  petPreviewImg: document.getElementById('petPreviewImg'),
+  petThumbFallback: document.getElementById('petThumbFallback'),
+  petReportScore: document.getElementById('petReportScore'),
+  petReportVerdict: document.getElementById('petReportVerdict'),
+  petReportName: document.getElementById('petReportName'),
+  petReportMeta: document.getElementById('petReportMeta'),
+  petAiQuickTake: document.getElementById('petAiQuickTake'),
+  petMoistureNote: document.getElementById('petMoistureNote'),
+  petDmGrid: document.getElementById('petDmGrid'),
+  petCapBox: document.getElementById('petCapBox'),
+  petTricksBlock: document.getElementById('petTricksBlock'),
+  petTricksList: document.getElementById('petTricksList'),
+  petGoalsCountLabel: document.getElementById('petGoalsCountLabel'),
+  petGoalBreakdownList: document.getElementById('petGoalBreakdownList'),
+  petIngredientStatsText: document.getElementById('petIngredientStatsText'),
+  petIngredientPillWall: document.getElementById('petIngredientPillWall'),
+  petIngredientDetailCard: document.getElementById('petIngredientDetailCard'),
+  petIngDetailName: document.getElementById('petIngDetailName'),
+  petIngDetailCat: document.getElementById('petIngDetailCat'),
+  petIngDetailNote: document.getElementById('petIngDetailNote'),
+  petSwapList: document.getElementById('petSwapList'),
+  petRawIngredientsText: document.getElementById('petRawIngredientsText'),
+  petHistorySection: document.getElementById('petHistorySection'),
+  petHistoryList: document.getElementById('petHistoryList'),
+  clearPetHistoryBtn: document.getElementById('clearPetHistoryBtn'),
   profileGroup: document.getElementById('profileGroup'),
   profileFocusText: document.getElementById('profileFocusText'),
   cameraInput: document.getElementById('cameraInput'),
@@ -504,6 +598,10 @@ function renderTrialUi() {
     els.trialPillBtn.dataset.state = visualState;
     els.trialPillText.textContent = st.pillLabel;
   }
+  if (els.petTrialPillBtn && els.petTrialPillText) {
+    els.petTrialPillBtn.dataset.state = visualState;
+    els.petTrialPillText.textContent = st.pillLabel;
+  }
 
   if (els.weightTrialStatusText) {
     els.weightTrialStatusText.textContent = st.shortLabel;
@@ -658,6 +756,9 @@ function syncTopStatusChip() {
   } else if (state.activeTab === 'meal') {
     const eaten = state.daily.logs.reduce((s, l) => s + (Number(l.kcal) || 0), 0);
     chip.textContent = `今日 ${eaten} kcal`;
+  } else if (state.activeTab === 'pet') {
+    const sp = state.petSpecies === 'dog' ? '狗狗' : '猫咪';
+    chip.textContent = state.petMode === 'safety' ? `${sp} · 急救查` : `${sp} · ${state.petGoals.length} 目标`;
   } else {
     const latest = state.weight.logs[0];
     chip.textContent = latest ? `${formatWeightVal(latest.kg)} kg` : '轻盈曲线';
@@ -668,6 +769,7 @@ function syncScheme07Chrome() {
   if (els.camBackdrop) {
     const isFrost =
       state.activeTab === 'weight' ||
+      state.activeTab === 'pet' ||
       (state.activeTab === 'snack' && !els.reportSection.hidden) ||
       (state.activeTab === 'meal' && !els.mealReportSection.hidden);
     els.camBackdrop.dataset.stage = isFrost ? 'frost' : 'camera';
@@ -676,14 +778,16 @@ function syncScheme07Chrome() {
 }
 
 function switchTab(nextTab) {
-  const validTab = nextTab === 'meal' || nextTab === 'weight' ? nextTab : 'snack';
+  const validTab = nextTab === 'meal' || nextTab === 'weight' || nextTab === 'pet' ? nextTab : 'snack';
   state.activeTab = validTab;
   els.tabSnack.setAttribute('aria-selected', String(validTab === 'snack'));
   els.tabMeal.setAttribute('aria-selected', String(validTab === 'meal'));
   els.tabWeight.setAttribute('aria-selected', String(validTab === 'weight'));
+  if (els.tabPet) els.tabPet.setAttribute('aria-selected', String(validTab === 'pet'));
   els.panelSnack.hidden = validTab !== 'snack';
   els.panelMeal.hidden = validTab !== 'meal';
   els.panelWeight.hidden = validTab !== 'weight';
+  if (els.panelPet) els.panelPet.hidden = validTab !== 'pet';
   syncScheme07Chrome();
   window.scrollTo({ top: 0, behavior: 'auto' });
 }
@@ -2170,6 +2274,7 @@ window.addEventListener('scroll', () => {
 els.tabSnack.addEventListener('click', () => switchTab('snack'));
 els.tabMeal.addEventListener('click', () => switchTab('meal'));
 els.tabWeight.addEventListener('click', () => switchTab('weight'));
+if (els.tabPet) els.tabPet.addEventListener('click', () => switchTab('pet'));
 
 // 体重记录事件绑定（统一 kg）
 els.editWeightGoalBtn.addEventListener('click', () => {
@@ -2596,7 +2701,7 @@ if (els.forceUpdateBtn) {
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js?v=26').catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=27').catch(() => {});
   });
 }
 
@@ -2661,11 +2766,602 @@ if (els.toggleLiveCamBtn && els.liveCameraVideo) {
   }
 }
 
+// ============================================================
+// 模块 D：识宠粮（猫粮/狗粮配料避雷 + 111 项离线毒物急救库）
+// ============================================================
+function loadPetPrefs() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(STORAGE_KEY_PET_PREFS) || 'null');
+    if (raw && typeof raw === 'object') {
+      state.petSpecies = raw.species === 'dog' ? 'dog' : 'cat';
+      const validGoals = Array.isArray(raw.goals)
+        ? raw.goals.filter((g) => PET_GOALS.some((pg) => pg.id === g))
+        : [];
+      if (validGoals.length > 0) state.petGoals = validGoals;
+    }
+  } catch {
+    // 使用默认值
+  }
+}
+
+function savePetPrefs() {
+  try {
+    localStorage.setItem(
+      STORAGE_KEY_PET_PREFS,
+      JSON.stringify({ species: state.petSpecies, goals: state.petGoals })
+    );
+  } catch {
+    // 忽略配额异常
+  }
+}
+
+function savePetHistory() {
+  try {
+    localStorage.setItem(STORAGE_KEY_PET_HISTORY, JSON.stringify(state.petHistory.slice(0, 30)));
+  } catch {
+    // 忽略配额异常
+  }
+}
+
+function renderPetControls() {
+  if (!els.petSpeciesGroup || !els.petGoalGroup) return;
+  const spMeta = PET_SPECIES.find((s) => s.id === state.petSpecies) || PET_SPECIES[0];
+  if (els.petSpeciesHint) els.petSpeciesHint.textContent = spMeta.desc;
+
+  els.petSpeciesGroup.querySelectorAll('.pet-species-pill').forEach((btn) => {
+    const active = btn.dataset.species === state.petSpecies;
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-checked', String(active));
+  });
+
+  if (els.petModeFoodBtn && els.petModeSafetyBtn) {
+    const isFood = state.petMode === 'food';
+    els.petModeFoodBtn.classList.toggle('is-active', isFood);
+    els.petModeFoodBtn.setAttribute('aria-selected', String(isFood));
+    els.petModeSafetyBtn.classList.toggle('is-active', !isFood);
+    els.petModeSafetyBtn.setAttribute('aria-selected', String(!isFood));
+    if (els.petFoodSubpanel) els.petFoodSubpanel.hidden = !isFood;
+    if (els.petSafetySubpanel) els.petSafetySubpanel.hidden = isFood;
+    if (els.petReportSection) els.petReportSection.hidden = !isFood || !state.currentPetReport;
+    if (els.petHistorySection) els.petHistorySection.hidden = !isFood || state.petHistory.length === 0;
+  }
+
+  els.petGoalGroup.innerHTML = '';
+  PET_GOALS.forEach((g) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    const selected = state.petGoals.includes(g.id);
+    btn.className = `pet-goal-chip${selected ? ' is-selected' : ''}`;
+    btn.textContent = selected ? `✓ ${g.label}` : g.label;
+    btn.setAttribute('aria-pressed', String(selected));
+    btn.addEventListener('click', () => {
+      if (state.petGoals.includes(g.id)) {
+        if (state.petGoals.length <= 1) return;
+        state.petGoals = state.petGoals.filter((x) => x !== g.id);
+      } else {
+        state.petGoals = [...state.petGoals, g.id];
+      }
+      savePetPrefs();
+      renderPetControls();
+      if (state.currentPetSource) {
+        applyPetReport(state.currentPetSource, state.currentPetImageDataUrl, false);
+      }
+      syncTopStatusChip();
+    });
+    els.petGoalGroup.appendChild(btn);
+  });
+  syncTopStatusChip();
+}
+
+function renderPetIngredientDetail(tag) {
+  if (!els.petIngredientDetailCard || !tag) return;
+  const statusMap = { good: 'good', caution: 'warn', avoid: 'bad' };
+  els.petIngredientDetailCard.dataset.status = statusMap[tag.level] || 'good';
+  els.petIngDetailName.textContent = tag.name;
+  els.petIngDetailCat.textContent = `${tag.category} · ${tag.levelLabel}`;
+  els.petIngDetailNote.textContent = tag.plainExplain;
+  els.petIngredientDetailCard.hidden = false;
+}
+
+function applyPetReport(rawSource, imageDataUrl, persistHistory) {
+  state.currentPetSource = rawSource;
+  state.currentPetImageDataUrl = imageDataUrl || '';
+  const report = evaluatePetFood(rawSource, { species: state.petSpecies, goals: state.petGoals });
+  state.currentPetReport = report;
+
+  els.petReportSection.hidden = state.petMode !== 'food';
+  els.petReportSheet.dataset.grade = report.grade;
+  els.petReportScore.textContent = `${report.score}/100`;
+  els.petReportVerdict.textContent = report.tierLabel;
+  els.petReportName.textContent = report.productName;
+  els.petReportMeta.textContent = `${report.speciesLabel} · ${report.formatLabel}${report.frontClaim ? ` · 宣称：${report.frontClaim}` : ''}`;
+
+  if (imageDataUrl) {
+    els.petPreviewImg.src = imageDataUrl;
+    els.petPreviewImg.hidden = false;
+    els.petThumbFallback.hidden = true;
+  } else {
+    els.petPreviewImg.hidden = true;
+    els.petThumbFallback.hidden = false;
+  }
+
+  if (report.aiQuickTake) {
+    els.petAiQuickTake.textContent = report.aiQuickTake;
+    els.petAiQuickTake.hidden = false;
+  } else {
+    els.petAiQuickTake.hidden = true;
+  }
+
+  // 干物质营养网格
+  const dm = report.dryMatter;
+  els.petMoistureNote.textContent = `按水分 ${dm.moisturePct}%${dm.moistureEstimated ? '（估算）' : ''} 折算`;
+  const tiles = [
+    { label: '干物质粗蛋白', val: dm.proteinDm !== null ? `${dm.proteinDm}%` : '--', raw: dm.proteinAsFed !== null ? `原始 ${dm.proteinAsFed}%` : '未标出' },
+    { label: '干物质估算碳水', val: dm.carbDm !== null ? `${dm.carbDm}%` : '--', raw: dm.carbDm !== null ? (dm.carbEstimated ? '含默认纤维/灰分估算' : `原始 ${dm.carbAsFed}%`) : '缺蛋白/脂肪' },
+    { label: '干物质粗脂肪', val: dm.fatDm !== null ? `${dm.fatDm}%` : '--', raw: dm.fatAsFed !== null ? `原始 ${dm.fatAsFed}%` : '未标出' },
+    { label: report.species === 'cat' ? '牛磺酸（猫必需）' : '钙 / 磷实测', val: report.species === 'cat' ? (dm.taurinePct !== null ? `${dm.taurinePct}%` : '未标注') : (dm.caPRatio !== null ? `${dm.caPRatio}:1` : '未标注'), raw: report.species === 'cat' ? '建议 ≥ 0.1%（理想 0.2%+）' : '理想区间 1:1–1.2:1' }
+  ];
+  els.petDmGrid.innerHTML = '';
+  tiles.forEach((t) => {
+    const div = document.createElement('div');
+    div.className = 'pet-dm-tile';
+    const l = document.createElement('span'); l.className = 'pet-dm-label'; l.textContent = t.label;
+    const v = document.createElement('strong'); v.className = 'pet-dm-val'; v.textContent = t.val;
+    const r = document.createElement('span'); r.className = 'pet-dm-raw'; r.textContent = t.raw;
+    div.append(l, v, r);
+    els.petDmGrid.appendChild(div);
+  });
+
+  els.petCapBox.dataset.status = dm.caPStatus;
+  els.petCapBox.textContent = dm.caPNote;
+
+  // 营销套路与豆类拆分预警（复用 Goodie 左彩边警示白卡样式）
+  const alerts = [
+    ...report.tricks.map((t) => ({ title: t.title, detail: t.detail })),
+    ...report.risks.filter((r) => r.level === 'avoid').slice(0, 5).map((r) => ({ title: r.label, detail: r.explain }))
+  ];
+  els.petTricksList.innerHTML = '';
+  if (alerts.length > 0) {
+    els.petTricksBlock.hidden = false;
+    alerts.forEach((a) => {
+      const li = document.createElement('li');
+      li.className = 'trick-item';
+      const tEl = document.createElement('p'); tEl.className = 'trick-title'; tEl.textContent = a.title;
+      const dEl = document.createElement('p'); dEl.className = 'trick-detail'; dEl.textContent = a.detail;
+      li.append(tEl, dEl);
+      els.petTricksList.appendChild(li);
+    });
+  } else {
+    els.petTricksBlock.hidden = true;
+  }
+
+  // 多目标分项小圆环（100% 复用识食现有 .goal-breakdown-item / .goal-mini-ring 视觉体系）
+  els.petGoalsCountLabel.textContent = `${report.goalBreakdowns.length} 项逐一评估`;
+  els.petGoalBreakdownList.innerHTML = '';
+  report.goalBreakdowns.forEach((g) => {
+    const gTier = scoreToTier(g.score);
+    const offset = (RING_CIRC_48 * (1 - Math.max(0.06, Math.min(1, g.score / 100)))).toFixed(2);
+    const li = document.createElement('li');
+    li.className = 'goal-breakdown-item';
+
+    const ringBox = document.createElement('div');
+    ringBox.className = 'goal-mini-ring';
+    ringBox.dataset.tier = gTier.tier;
+    ringBox.innerHTML = `
+      <svg viewBox="0 0 48 48" aria-hidden="true">
+        <circle class="goal-mini-track" cx="24" cy="24" r="19"/>
+        <circle class="goal-mini-arc" cx="24" cy="24" r="19" stroke-dasharray="${RING_CIRC_48}" stroke-dashoffset="${offset}"/>
+      </svg>
+      <span class="goal-mini-val">${g.score}</span>
+    `;
+
+    const copy = document.createElement('div');
+    copy.className = 'goal-breakdown-copy';
+    const title = document.createElement('p');
+    title.className = 'goal-breakdown-title';
+    title.textContent = `${g.label} · ${g.tierLabel}`;
+    const reason = document.createElement('p');
+    reason.className = 'goal-breakdown-reason';
+    reason.textContent = g.reason;
+    copy.append(title, reason);
+
+    li.append(ringBox, copy);
+    els.petGoalBreakdownList.appendChild(li);
+  });
+
+  // 配料月牙色标胶囊墙
+  els.petIngredientStatsText.textContent = `避雷 ${report.ingredientStats.avoid} · 留意 ${report.ingredientStats.caution} · 安心 ${report.ingredientStats.good}`;
+  els.petIngredientPillWall.innerHTML = '';
+  const firstRisk = report.ingredientTags.findIndex((t) => t.level === 'avoid' || t.level === 'caution');
+  state.selectedPetIngIndex = firstRisk >= 0 ? firstRisk : 0;
+  const statusMap = { good: 'good', caution: 'warn', avoid: 'bad' };
+  report.ingredientTags.forEach((tag, idx) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'ing-pill';
+    btn.dataset.status = statusMap[tag.level] || 'good';
+    btn.setAttribute('role', 'option');
+    btn.setAttribute('aria-selected', String(idx === state.selectedPetIngIndex));
+    btn.textContent = tag.name;
+    btn.addEventListener('click', () => {
+      state.selectedPetIngIndex = idx;
+      els.petIngredientPillWall.querySelectorAll('.ing-pill').forEach((p, i) => {
+        p.setAttribute('aria-selected', String(i === idx));
+      });
+      renderPetIngredientDetail(tag);
+    });
+    els.petIngredientPillWall.appendChild(btn);
+  });
+  if (report.ingredientTags[state.selectedPetIngIndex]) {
+    renderPetIngredientDetail(report.ingredientTags[state.selectedPetIngIndex]);
+  } else {
+    els.petIngredientDetailCard.hidden = true;
+  }
+
+  // 建议与原文
+  els.petSwapList.innerHTML = '';
+  report.swapTips.forEach((tip) => {
+    const li = document.createElement('li');
+    li.textContent = tip;
+    els.petSwapList.appendChild(li);
+  });
+  els.petRawIngredientsText.textContent = [report.rawIngredientsText, report.rawAdditivesText ? `【添加剂】${report.rawAdditivesText}` : ''].filter(Boolean).join('\n') || '未识别到文字原文';
+
+  if (persistHistory) {
+    state.petHistory = [
+      {
+        id: `p_${Date.now()}`,
+        dateText: getTodayDateKey(),
+        productName: report.productName,
+        speciesLabel: report.speciesLabel,
+        score: report.score,
+        grade: report.grade,
+        tierLabel: report.tierLabel,
+        rawSource
+      },
+      ...state.petHistory
+    ].slice(0, 30);
+    savePetHistory();
+    renderPetHistory();
+  }
+}
+
+function renderPetHistory() {
+  if (!els.petHistorySection || !els.petHistoryList) return;
+  if (state.petHistory.length === 0 || state.petMode !== 'food') {
+    els.petHistorySection.hidden = true;
+    return;
+  }
+  els.petHistorySection.hidden = false;
+  els.petHistoryList.innerHTML = '';
+  state.petHistory.forEach((item) => {
+    const tierInfo = scoreToTier(item.score);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'history-row';
+
+    const thumb = document.createElement('div');
+    thumb.className = 'history-thumb';
+    thumb.dataset.tier = tierInfo.tier;
+    thumb.textContent = String(item.score);
+
+    const main = document.createElement('div');
+    main.className = 'history-main';
+    const scoreRow = document.createElement('div');
+    scoreRow.className = 'history-score-row';
+    const scoreNum = document.createElement('span');
+    scoreNum.className = 'history-score-num';
+    scoreNum.dataset.tier = tierInfo.tier;
+    scoreNum.textContent = `${item.score}/100`;
+    const tierTag = document.createElement('span');
+    tierTag.className = 'history-tier-tag';
+    tierTag.dataset.tier = tierInfo.tier;
+    tierTag.textContent = item.tierLabel || tierInfo.label;
+    scoreRow.append(scoreNum, tierTag);
+
+    const name = document.createElement('p');
+    name.className = 'sample-name';
+    name.textContent = item.productName;
+    const meta = document.createElement('p');
+    meta.className = 'sample-desc';
+    meta.textContent = `${item.dateText} · ${item.speciesLabel}`;
+    main.append(scoreRow, name, meta);
+
+    const arrow = document.createElement('span');
+    arrow.className = 'history-chevron';
+    arrow.setAttribute('aria-hidden', 'true');
+    arrow.textContent = '›';
+
+    btn.append(thumb, main, arrow);
+    btn.addEventListener('click', () => {
+      applyPetReport(item.rawSource, '', false);
+      els.petReportSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    els.petHistoryList.appendChild(btn);
+  });
+}
+
+function renderPetQuickChips() {
+  if (!els.petQuickChipGroup) return;
+  const toxicSet = new Set(['葡萄', '百合', '洋葱', '大蒜', '巧克力', '木糖醇', '牛油果', '夏威夷果', '布洛芬', '绿萝']);
+  els.petQuickChipGroup.innerHTML = '';
+  PET_QUICK_CHIPS.forEach((word) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `pet-quick-chip${toxicSet.has(word) ? ' is-toxic' : ''}`;
+    btn.textContent = word;
+    btn.addEventListener('click', () => {
+      if (els.petSafetySearchInput) els.petSafetySearchInput.value = word;
+      renderPetSafetyList(word);
+    });
+    els.petQuickChipGroup.appendChild(btn);
+  });
+}
+
+function renderPetSafetyList(query) {
+  if (!els.petSafetyList) return;
+  const q = String(query || '').trim();
+  if (els.petSafetyClearBtn) els.petSafetyClearBtn.hidden = !q;
+  const hits = checkPetSafetyText(q, { species: state.petSpecies, limit: q ? 16 : 10 });
+  els.petSafetyList.innerHTML = '';
+  if (hits.length === 0) {
+    const empty = document.createElement('p');
+    empty.className = 'summary-sub';
+    empty.style.textAlign = 'center';
+    empty.textContent = '离线库未匹配到该词，建议换别名检索或直接点「拍食物/绿植查能否吃」。';
+    els.petSafetyList.appendChild(empty);
+    return;
+  }
+  hits.forEach((h) => {
+    const card = document.createElement('div');
+    card.className = 'pet-safety-card';
+    card.dataset.grade = h.activeUi.grade;
+    const head = document.createElement('div');
+    head.className = 'pet-safety-card-head';
+    const titleWrap = document.createElement('div');
+    const nameEl = document.createElement('strong'); nameEl.className = 'pet-safety-name'; nameEl.textContent = h.name;
+    const catEl = document.createElement('span'); catEl.className = 'pet-safety-cat'; catEl.textContent = h.category;
+    titleWrap.append(nameEl, catEl);
+    const pill = document.createElement('span');
+    pill.className = `pet-species-badge is-${h.activeUi.grade}`;
+    pill.textContent = h.activeUi.label;
+    head.append(titleWrap, pill);
+
+    const badges = document.createElement('div');
+    badges.className = 'pet-safety-badges';
+    const cb = document.createElement('span');
+    cb.className = `pet-species-badge is-${h.catUi.grade}`;
+    cb.textContent = `猫：${h.catUi.label}`;
+    const db = document.createElement('span');
+    db.className = `pet-species-badge is-${h.dogUi.grade}`;
+    db.textContent = `狗：${h.dogUi.label}`;
+    badges.append(cb, db);
+
+    const reason = document.createElement('p');
+    reason.className = 'pet-safety-reason';
+    reason.textContent = h.reason;
+
+    const aid = document.createElement('p');
+    aid.className = 'pet-safety-aid';
+    aid.textContent = `处理：${h.firstAid}`;
+
+    card.append(head, badges, reason, aid);
+    els.petSafetyList.appendChild(card);
+  });
+}
+
+function renderPetSafetyAiCard(res) {
+  if (!els.petSafetyAiCard) return;
+  els.petSafetyAiCard.dataset.grade = res.activeUi.grade;
+  els.petSafetyAiCard.innerHTML = '';
+
+  const head = document.createElement('div');
+  head.className = 'pet-safety-card-head';
+  const nameEl = document.createElement('strong');
+  nameEl.className = 'pet-safety-name';
+  nameEl.textContent = `识别结果：${res.itemName}`;
+  const pill = document.createElement('span');
+  pill.className = `pet-species-badge is-${res.activeUi.grade}`;
+  pill.textContent = res.activeUi.label;
+  head.append(nameEl, pill);
+
+  const badges = document.createElement('div');
+  badges.className = 'pet-safety-badges';
+  const cb = document.createElement('span');
+  cb.className = `pet-species-badge is-${res.catUi.grade}`;
+  cb.textContent = `猫：${res.catUi.label}`;
+  const db = document.createElement('span');
+  db.className = `pet-species-badge is-${res.dogUi.grade}`;
+  db.textContent = `狗：${res.dogUi.label}`;
+  badges.append(cb, db);
+
+  if (res.interceptedByLocal) {
+    const lockTag = document.createElement('span');
+    lockTag.className = 'pet-species-badge is-red';
+    lockTag.textContent = '毒物库硬拦截复核';
+    badges.appendChild(lockTag);
+  }
+
+  const reason = document.createElement('p');
+  reason.className = 'pet-safety-reason';
+  reason.textContent = res.reason;
+
+  const aid = document.createElement('p');
+  aid.className = 'pet-safety-aid';
+  aid.textContent = `应急建议：${res.feedingTip}`;
+
+  els.petSafetyAiCard.append(head, badges, reason, aid);
+  els.petSafetyAiCard.hidden = false;
+}
+
+async function handlePetFoodImagePicked(file) {
+  if (!file) return;
+  if (!requireProAccess('拍宠粮配料表')) return;
+  showBanner(els.petFoodStatusBanner, '正在压缩并上传宠粮背面配料表至云端识别…');
+  try {
+    await waitForPageActive();
+    const imageDataUrl = await compressImageFile(file);
+    const cloudRes = await callShishiCloudGateway('/v1/pet/food', imageDataUrl);
+    const ext = cloudRes.data || {};
+    const q = cloudRes.quota;
+    showBanner(els.petFoodStatusBanner, q ? `宠粮识别完成 · 今日云端剩余 ${q.remaining}/${q.limit} 次` : '宠粮识别完成！');
+    applyPetReport(ext, imageDataUrl, true);
+    els.petReportSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch (err) {
+    showBanner(els.petFoodStatusBanner, err?.message || '宠粮识别失败，可先用「粘贴配料表查」免费分析。', true);
+    if (err?.code === 'FREE_DAILY_LIMIT_REACHED') openPaywallModal(err.message);
+  }
+}
+
+async function handlePetSafetyImagePicked(file) {
+  if (!file) return;
+  if (!requireProAccess('拍食物/绿植查毒物')) return;
+  showBanner(els.petSafetyStatusBanner, '正在识别画面食物/绿植，并对照 111 项毒物库复核…');
+  try {
+    await waitForPageActive();
+    const imageDataUrl = await compressImageFile(file);
+    const cloudRes = await callShishiCloudGateway('/v1/pet/safety', imageDataUrl);
+    const verified = evaluatePetSafetyResult(cloudRes.data || {}, { species: state.petSpecies });
+    const q = cloudRes.quota;
+    showBanner(els.petSafetyStatusBanner, q ? `核验完成 · 今日云端剩余 ${q.remaining}/${q.limit} 次` : '核验完成！');
+    renderPetSafetyAiCard(verified);
+  } catch (err) {
+    showBanner(els.petSafetyStatusBanner, err?.message || '拍照识别失败，可直接在上方输入框免费离线检索。', true);
+    if (err?.code === 'FREE_DAILY_LIMIT_REACHED') openPaywallModal(err.message);
+  }
+}
+
+function initPetModule() {
+  if (!els.panelPet) return;
+  loadPetPrefs();
+  renderPetControls();
+  renderPetQuickChips();
+  renderPetSafetyList('');
+  renderPetHistory();
+
+  els.petModeFoodBtn?.addEventListener('click', () => {
+    state.petMode = 'food';
+    renderPetControls();
+    renderPetHistory();
+  });
+  els.petModeSafetyBtn?.addEventListener('click', () => {
+    state.petMode = 'safety';
+    renderPetControls();
+  });
+
+  els.petSpeciesGroup?.querySelectorAll('.pet-species-pill').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.petSpecies = btn.dataset.species === 'dog' ? 'dog' : 'cat';
+      savePetPrefs();
+      renderPetControls();
+      renderPetSafetyList(els.petSafetySearchInput?.value || '');
+      if (state.currentPetSource) {
+        applyPetReport(state.currentPetSource, state.currentPetImageDataUrl, false);
+      }
+    });
+  });
+
+  els.petFoodCameraCta?.addEventListener('click', interceptIfExpired('拍宠粮配料表'));
+  els.petFoodCameraInput?.addEventListener('click', interceptIfExpired('拍宠粮配料表'));
+  els.petFoodGalleryLabel?.addEventListener('click', interceptIfExpired('相册选图查宠粮'));
+  els.petFoodGalleryInput?.addEventListener('click', interceptIfExpired('相册选图查宠粮'));
+  els.petSafetyCameraCta?.addEventListener('click', interceptIfExpired('拍食物/绿植查毒物'));
+  els.petSafetyCameraInput?.addEventListener('click', interceptIfExpired('拍食物/绿植查毒物'));
+  els.petSafetyGalleryLabel?.addEventListener('click', interceptIfExpired('相册选图查毒物'));
+  els.petSafetyGalleryInput?.addEventListener('click', interceptIfExpired('相册选图查毒物'));
+
+  els.petTrialPillBtn?.addEventListener('click', () => openPaywallModal());
+
+  els.petFoodCameraInput?.addEventListener('change', (e) => {
+    const f = e.target.files?.[0];
+    e.target.value = '';
+    handlePetFoodImagePicked(f);
+  });
+  els.petFoodGalleryInput?.addEventListener('change', (e) => {
+    const f = e.target.files?.[0];
+    e.target.value = '';
+    handlePetFoodImagePicked(f);
+  });
+  els.petSafetyCameraInput?.addEventListener('change', (e) => {
+    const f = e.target.files?.[0];
+    e.target.value = '';
+    handlePetSafetyImagePicked(f);
+  });
+  els.petSafetyGalleryInput?.addEventListener('change', (e) => {
+    const f = e.target.files?.[0];
+    e.target.value = '';
+    handlePetSafetyImagePicked(f);
+  });
+
+  els.togglePetPasteBtn?.addEventListener('click', () => {
+    const willShow = els.petPasteForm.hidden;
+    els.petPasteForm.hidden = !willShow;
+    els.togglePetPasteBtn.setAttribute('aria-expanded', String(willShow));
+  });
+
+  els.petDemoSampleBtn?.addEventListener('click', () => {
+    const sample = PET_FOOD_DEMO_SAMPLES[state.petDemoIndex % PET_FOOD_DEMO_SAMPLES.length];
+    state.petDemoIndex += 1;
+    state.petSpecies = sample.petSpecies === 'dog' ? 'dog' : 'cat';
+    savePetPrefs();
+    renderPetControls();
+    showBanner(els.petFoodStatusBanner, `已加载示例对比：${sample.productName}`);
+    applyPetReport(sample, '', false);
+    els.petReportSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+
+  els.petPasteForm?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const ing = els.petPasteIngredients.value.trim();
+    if (!ing) {
+      showBanner(els.petFoodStatusBanner, '请先粘贴宠粮配料表文字。', true);
+      return;
+    }
+    const rawSource = {
+      productName: els.petPasteName.value.trim() || '文字粘贴宠粮',
+      petSpecies: state.petSpecies,
+      foodFormat: 'dry_kibble',
+      frontClaim: '',
+      ingredientsText: ing,
+      guaranteedAnalysis: {
+        crudeProteinPct: els.petGaProtein.value || null,
+        crudeFatPct: els.petGaFat.value || null,
+        moisturePct: els.petGaMoisture.value || null,
+        crudeFiberPct: els.petGaFiber.value || null,
+        crudeAshPct: els.petGaAsh.value || null,
+        calciumPct: els.petGaCa.value || null,
+        phosphorusPct: els.petGaP.value || null,
+        taurinePct: els.petGaTaurine.value || null
+      }
+    };
+    els.petPasteForm.hidden = true;
+    showBanner(els.petFoodStatusBanner, '已完成干物质折算与配料避雷分析（永久免费文字查）');
+    applyPetReport(rawSource, '', true);
+    els.petReportSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+
+  els.petSafetySearchInput?.addEventListener('input', (e) => {
+    renderPetSafetyList(e.target.value);
+  });
+  els.petSafetyClearBtn?.addEventListener('click', () => {
+    els.petSafetySearchInput.value = '';
+    renderPetSafetyList('');
+    els.petSafetySearchInput.focus();
+  });
+
+  els.clearPetHistoryBtn?.addEventListener('click', () => {
+    state.petHistory = [];
+    savePetHistory();
+    renderPetHistory();
+  });
+}
+
 renderProfiles();
 renderHistory();
 renderDailyBudget();
 renderWeightModule();
 renderPaywallPlans();
 renderTrialUi();
+initPetModule();
 syncScheme07Chrome();
 initConfig();
